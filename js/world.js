@@ -69,7 +69,7 @@
 
     if (elevated) {
       // deck asphalt
-      G.ribbonTo(b, pts, hw, ASPHALT, 0, 0.18);
+      G.ribbonTo(b, pts, hw, COL.asphalt, 0, 0.18);
       // deck underside (visible from surface streets below)
       for (let i = 1; i < n; i++) {
         const a = pts[i - 1], p = pts[i]; const dx = p.x - a.x, dz = p.z - a.z, L = Math.hypot(dx, dz) || 1; const rx = -dz / L, rz = dx / L;
@@ -119,7 +119,7 @@
     // ---- surface street: sidewalk apron, curb, asphalt ----
     G.ribbonTo(b, pts, hw + 2.15, COL.sidewalk, 0, 0.10);
     G.ribbonTo(b, pts, hw + 0.16, COL.curb, 0, 0.14);
-    G.ribbonTo(b, pts, hw, ASPHALT, 0, 0.19);
+    G.ribbonTo(b, pts, hw, COL.asphalt, 0, 0.19);
     markLanes(b, pts, r, false);
   }
 
@@ -198,6 +198,19 @@
   W.chunks = new Map();
   W._ = { getChunk, addBox, addPanel, trFn, fillPoly, ptsOf, CH, COL, mat4: _m, quat: _q, vec: _v, scale: _s, Y_AXIS };
   W.finalizeChunks = finalizeChunks;
+  // Chunks are 900 m squares. Only draw chunks whose footprint is within radius
+  // of the camera; each chunk keeps its own scene objects in ck.objects.
+  W.updateVisibility = function (x, z, radius) {
+    const r = radius || 1500, r2 = r * r;
+    for (const ck of W.chunks.values()) {
+      const dx = Math.max(Math.abs(x - ck.cx) - CH / 2, 0);
+      const dz = Math.max(Math.abs(z - ck.cz) - CH / 2, 0);
+      const vis = dx * dx + dz * dz <= r2;
+      if (ck.visible === vis) continue;
+      ck.visible = vis;
+      for (const o of ck.objects) o.visible = vis;
+    }
+  };
   W.buildBase = function (scene, map) {
     W.scene = scene; W.map = map; W.chunks.clear();
     // ground slab

@@ -241,11 +241,14 @@
       const dx = p.x - a.x, dz = p.z - a.z, L = Math.hypot(dx, dz); if (L < 0.01) continue;
       const ux = dx / L, uz = dz / L, rx = -uz, rz = ux;
       const ox = rx * offset, oz = rz * offset;
-      let s = 0;
-      while (s < L) {
+      let s = 0, guard = 0;
+      while (s < L && guard++ < 10000) {
         const phase = (carry + s) % (dash + gap);
+        const remain = L - s;
+        if (remain < 1e-4) break;
         if (phase < dash) {
-          const len = Math.min(dash - phase, L - s);
+          const len = Math.min(dash - phase, remain);
+          if (len < 1e-4) break;
           const y0 = a.y + (p.y - a.y) * (s / L) + yOff;
           const y1 = a.y + (p.y - a.y) * ((s + len) / L) + yOff;
           const hw = width / 2;
@@ -254,8 +257,12 @@
           const bR = [a.x + ux * (s + len) + ox + rx * hw, y1, a.z + uz * (s + len) + oz + rz * hw];
           const bL = [a.x + ux * (s + len) + ox - rx * hw, y1, a.z + uz * (s + len) + oz - rz * hw];
           b.quad(aL, aR, bR, bL, color, [0, 1, 0]);
-          s += len;
-        } else s += Math.min(dash + gap - phase, L - s);
+          const ns = s + len; if (ns <= s + 1e-6) break; s = ns;
+        } else {
+          const adv = Math.min(dash + gap - phase, remain);
+          if (adv < 1e-4) break;
+          const ns = s + adv; if (ns <= s + 1e-6) break; s = ns;
+        }
       }
       carry += L; dist += L;
     }

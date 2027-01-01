@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#111827"><title>Super Easy, Barely a Felony V.3D</title>
+<meta name="theme-color" content="#111827"><link rel="icon" href="data:,"><title>Super Easy, Barely a Felony V.3D</title>
 <link rel="stylesheet" href="css/fonts.css">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111827;color:#fff;font-family:Nunito,system-ui,sans-serif;touch-action:none}#scene{position:fixed;inset:0;width:100%;height:100%;display:block}#scene canvas{width:100%!important;height:100%!important;display:block}.overlay{position:fixed;inset:0;z-index:10}.hidden{display:none!important}
@@ -25,15 +25,20 @@ const $=s=>document.querySelector(s), sceneEl=$('#scene');
 let map,nav,scene,camera,renderer,car,character,wheels=[],state='loading',last=performance.now();
 const input={left:false,right:false,gas:false,brake:false};let pos={x:-1632,z:-1322,y:0,yaw:0},speed=0,orbitYaw=0,cameraPitch=.48;
 function setLoad(n,t){$('#loadbar').style.width=n+'%';$('#loadtext').textContent=t}
+const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
+async function stage(name,fn){const out=await fn();await nextFrame();return out}
 try{
- setLoad(22,'Loading offline Tulsa map…');const r=await fetch('data/tulsa-map.json',{cache:'force-cache'});if(!r.ok)throw Error('Map fetch failed');map=await r.json();setLoad(55,'Building roads and skyline…');
- scene=new THREE.Scene();scene.background=new THREE.Color(0x88b9df);scene.fog=new THREE.Fog(0x88b9df,650,2600);camera=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.15,4200);renderer=new THREE.WebGLRenderer({antialias:innerWidth>700,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.5:2));renderer.setSize(innerWidth,innerHeight);renderer.outputEncoding=THREE.sRGBEncoding;sceneEl.appendChild(renderer.domElement);
- SBF.world.buildBase(scene,map);setLoad(78,'Adding buildings and landmarks…');
- if(SBF.world.buildStructures)SBF.world.buildStructures(scene,map);if(SBF.world.finalizeChunks)SBF.world.finalizeChunks(scene);
- nav=SBF.nav.build(map);
- setLoad(92,'Preparing Beann’s Chiron…');car=SBF.cars.makeHeroCar('chiron',0x16375d);car.position.set(pos.x,0,pos.z);scene.add(car);wheels=car.userData.wheels||[];
- const Beann=SBF.characters.BY_ID.beann;const cv=$('#heroPortrait');SBF.characters.drawPortrait(cv,Beann,{});
- setLoad(100,'Ready');await new Promise(r=>setTimeout(r,220));$('#loading').classList.add('hidden');$('#title').classList.remove('hidden');state='title';
+ setLoad(22,'Loading offline Tulsa map…');const r=await fetch('data/tulsa-map.json',{cache:'force-cache'});if(!r.ok)throw Error('Map fetch failed');map=await r.json();setLoad(55,'Building roads and skyline…');await nextFrame();
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x88b9df);scene.fog=new THREE.Fog(0x88b9df,650,2600);scene.add(new THREE.HemisphereLight(0xe8f4ff,0x74805f,1.35));const sun=new THREE.DirectionalLight(0xfff1d0,1.8);sun.position.set(-0.45,1,0.3);scene.add(sun);camera=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.15,4200);renderer=new THREE.WebGLRenderer({antialias:innerWidth>700,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.5:2));renderer.setSize(innerWidth,innerHeight);sceneEl.appendChild(renderer.domElement);
+ await stage('roads',()=>SBF.world.buildBase(scene,map));setLoad(78,'Adding buildings and landmarks…');await nextFrame();
+ await stage('structures',()=>{if(SBF.world.buildStructures)SBF.world.buildStructures(scene,map)});
+ await stage('finalize chunks',()=>{if(SBF.world.finalizeChunks)SBF.world.finalizeChunks(scene)});
+ setLoad(86,'Mapping Tulsa streets…');await nextFrame();
+ await stage('navigation',()=>{nav=SBF.nav.build(map)});
+ setLoad(92,'Preparing Beann’s Chiron…');await nextFrame();
+ await stage('hero car',()=>{car=SBF.cars.makeHeroCar('chiron',0x16375d);car.position.set(pos.x,0,pos.z);scene.add(car);wheels=car.userData.wheels||[]});
+ await stage('portrait',()=>{const Beann=SBF.characters.BY_ID.beann;const cv=$('#heroPortrait');SBF.characters.drawPortrait(cv,Beann,{})});
+ placeCamera();setLoad(100,'Ready');await new Promise(r=>setTimeout(r,220));$('#loading').classList.add('hidden');$('#title').classList.remove('hidden');state='title';
 }catch(e){setLoad(100,'Could not start: '+e.message);console.error(e)}
 function resetRun(){pos={x:-1632,z:-1322,y:0,yaw:0};speed=0;car.position.set(pos.x,0,pos.z);car.rotation.y=pos.yaw}
 $('#start').onclick=()=>{$('#title').classList.add('hidden');$('#hud').classList.remove('hidden');resetRun();state='playing';last=performance.now()};$('#resume').onclick=()=>{$('#pause').classList.add('hidden');state='playing';last=performance.now()};$('#restart').onclick=()=>{resetRun();$('#pause').classList.add('hidden');state='playing'};
@@ -44,7 +49,7 @@ for(const b of document.querySelectorAll('[data-key]')){const k=b.dataset.key;co
 let drag=null;renderer?.domElement.addEventListener('pointerdown',e=>{if(state!== 'playing')return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId)});renderer?.domElement.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id){orbitYaw-=(e.clientX-drag.x)*.006;cameraPitch=Math.max(.18,Math.min(.85,cameraPitch-(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY}});renderer?.domElement.addEventListener('pointerup',()=>drag=null);
 // gamepad
 let gpIndex=null;addEventListener('gamepadconnected',e=>gpIndex=e.gamepad.index);addEventListener('gamepaddisconnected',()=>gpIndex=null);
-function tick(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(state==='playing')update(dt);if(renderer&&scene&&camera)renderer.render(scene,camera);requestAnimationFrame(tick)}
+function tick(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(state==='playing')update(dt);if(state!=='loading'&&renderer&&scene&&camera)renderer.render(scene,camera);requestAnimationFrame(tick)}
 function update(dt){
  let gas=input.gas||keys.KeyW||keys.ArrowUp,brake=input.brake||keys.KeyS||keys.ArrowDown,left=input.left||keys.KeyA||keys.ArrowLeft,right=input.right||keys.KeyD||keys.ArrowRight;
  if(gpIndex!=null){const gp=navigator.getGamepads()[gpIndex];if(gp){left=left||gp.axes[0]<-.25;right=right||gp.axes[0]>.25;gas=gas||gp.buttons[7]?.value>.15;brake=brake||gp.buttons[6]?.value>.15}}
@@ -54,10 +59,10 @@ function update(dt){
  const meta=map.meta,margin=22;pos.x=Math.max(meta.minX+margin,Math.min(meta.maxX-margin,pos.x));pos.z=Math.max(meta.minZ+margin,Math.min(meta.maxZ-margin,pos.z));
  if(nav&&nav.heightAt){const h=nav.heightAt(pos.x,pos.z);if(Number.isFinite(h))pos.y=h} else pos.y=0;car.position.set(pos.x,pos.y,pos.z);car.rotation.y=pos.yaw;
  for(const w of wheels){w.pivot.rotation.z-=speed*dt/(w.mesh?.geometry?.parameters?.radius||.5)}
- let desiredYaw=orbitYaw||0;if(Math.abs(speed)<2){orbitYaw*=.94}else{orbitYaw+=( (desiredYaw||0)-orbitYaw)*.02}
- const dist=18+Math.min(Math.abs(speed)*.09,7),behind=new THREE.Vector3(Math.sin(pos.yaw)*dist,0,Math.cos(pos.yaw)*dist);camera.position.set(pos.x-behind.x, pos.y+7+Math.sin(cameraPitch)*12, pos.z-behind.z);camera.lookAt(pos.x, pos.y+2.2, pos.z);
+ placeCamera();
  $('#speed').innerHTML=Math.round(Math.abs(speed)*2.24)+' <small>MPH</small>';if(nav&&nav.locationName)$('#location').textContent=nav.locationName(pos.x,pos.z);drawMini()
 }
+function placeCamera(){let desiredYaw=orbitYaw||0;if(Math.abs(speed)<2){orbitYaw*=.94}else{orbitYaw+=( (desiredYaw||0)-orbitYaw)*.02}const dist=18+Math.min(Math.abs(speed)*.09,7),behind=new THREE.Vector3(Math.sin(pos.yaw)*dist,0,Math.cos(pos.yaw)*dist);camera.position.set(pos.x-behind.x,pos.y+7+Math.sin(cameraPitch)*12,pos.z-behind.z);camera.lookAt(pos.x,pos.y+2.2,pos.z);SBF.world.updateVisibility?.(camera.position.x,camera.position.z,1500)}
 function drawMini(){const cv=$('#map'),ctx=cv.getContext('2d');if(!nav||!nav.mapCanvas)return;const src=nav.mapCanvas,cw=cv.width,ch=cv.height;ctx.clearRect(0,0,cw,ch);ctx.save();ctx.beginPath();ctx.arc(cw/2,ch/2,cw/2-2,0,7);ctx.clip();const [mx,my]=src.toMap(pos.x,pos.z);const scale=Math.max(cw/700,ch/700);ctx.translate(cw/2,ch/2);ctx.rotate(-pos.yaw);ctx.translate(-mx*scale,-my*scale);ctx.drawImage(src.canvas,0,0,src.width,src.height,0,0,src.width*scale,src.height*scale);ctx.restore();ctx.fillStyle='#f6c84b';ctx.beginPath();ctx.moveTo(cw/2,ch/2-12);ctx.lineTo(cw/2-8,ch/2+9);ctx.lineTo(cw/2+8,ch/2+9);ctx.closePath();ctx.fill()}
 addEventListener('resize',()=>{camera&& (camera.aspect=innerWidth/innerHeight,camera.updateProjectionMatrix());renderer&&renderer.setSize(innerWidth,innerHeight)});
 requestAnimationFrame(tick);

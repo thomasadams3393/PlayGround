@@ -282,7 +282,7 @@
     const HW = 11.6, HD = 9.4, y0 = 0.35, bh = 5.85, top = y0 + bh, eave = top + 0.1, ridge = eave + 1.65, roof = 0x7a4538;
     // lawn + driveway + walk
     b.quad(T(-HW / 2 - 1.2, 0.035, HD / 2), T(HW / 2 + 1.2, 0.035, HD / 2), T(HW / 2 + 1.2, 0.035, HD / 2 + 9.6), T(-HW / 2 - 1.2, 0.035, HD / 2 + 9.6), 0x5f9d58, [0, 1, 0]);
-    addBox(b, ...T(gs * (HW / 2 - 1.1), 0, HD / 2 + 4.8).filter((_, i) => i !== 1), 3.0, 0.08, 9.8, a, 0xbdb9ad, { noTop: true });
+    addBox(b, ...T(gs * (HW / 2 - 1.1), 0, HD / 2 + 4.8), 3.0, 0.08, 9.8, a, 0xbdb9ad, { noTop: true });
     // house shell
     addBox(b, hb.x, y0, hb.z, HW, bh, HD, a, 0xe9d4b3, { noTop: true });
     b.tri(T(-HW / 2, top, HD / 2), T(-HW / 2, top, -HD / 2), T(-HW / 2, ridge, 0), 0xe9d4b3, [-Math.cos(a), 0, Math.sin(a)]);
@@ -295,15 +295,15 @@
     addPanel(b, hb.x, hb.z, a, 0, 0.9, y0 + 0.05, 1.18, 2.1, front, 0x2f6f65);
     addPanel(b, hb.x, hb.z, a, 0, 4.15, y0 + 0.05, 2.5, 2.1, front, 0x8d8f8d);
     // wraparound front porch, painted posts and a broad roof
-    addBox(b, ...T(0.4, 0, HD / 2 + 1.15).filter((_, i) => i !== 1), 4.9, 0.2, 2.3, a, 0xbcb6a8);
-    for (const u of [-1.7, 0.4, 2.5]) addBox(b, ...T(u, 0, HD / 2 + 2.1).filter((_, i) => i !== 1), 0.24, 2.75, 0.24, a, 0xf1ebdc);
-    addBox(b, ...T(0.4, 3.05, HD / 2 + 1.15).filter((_, i) => i !== 1), 5.5, 0.22, 2.6, a, roof);
-    addBox(b, ...T(-3.2, top - 0.5, -1.2).filter((_, i) => i !== 1), 0.85, 3.3, 0.85, a, 0xa6604a);
-    addBox(b, ...T(gs * (HW / 2 + 2.2), 0, 0.4).filter((_, i) => i !== 1), 3.1, 0.2, 2.4, a, 0x928a6a); // trash bins / shed hint
+    addBox(b, ...T(0.4, 0, HD / 2 + 1.15), 4.9, 0.2, 2.3, a, 0xbcb6a8);
+    for (const u of [-1.7, 0.4, 2.5]) addBox(b, ...T(u, 0, HD / 2 + 2.1), 0.24, 2.75, 0.24, a, 0xf1ebdc);
+    addBox(b, ...T(0.4, 3.05, HD / 2 + 1.15), 5.5, 0.22, 2.6, a, roof);
+    addBox(b, ...T(-3.2, top - 0.5, -1.2), 0.85, 3.3, 0.85, a, 0xa6604a);
+    addBox(b, ...T(gs * (HW / 2 + 2.2), 0, 0.4), 3.1, 0.2, 2.4, a, 0x928a6a); // trash bins / shed hint
     // white picket fence along both sides of the yard
     for (const side of [-1, 1]) {
-      for (let k = 0; k < 4; k++) addBox(b, ...T(side * (HW / 2 + 0.7), 0.05, HD / 2 + 1.1 + k * 2.6).filter((_, i) => i !== 1), 0.16, 1.25, 0.16, a, 0xf4f1e8);
-      addBox(b, ...T(side * (HW / 2 + 0.7), 0.55, HD / 2 + 5.0).filter((_, i) => i !== 1), 0.12, 0.14, 8.0, a, 0xf4f1e8);
+      for (let k = 0; k < 4; k++) addBox(b, ...T(side * (HW / 2 + 0.7), 0.05, HD / 2 + 1.1 + k * 2.6), 0.16, 1.25, 0.16, a, 0xf4f1e8);
+      addBox(b, ...T(side * (HW / 2 + 0.7), 0.55, HD / 2 + 5.0), 0.12, 0.14, 8.0, a, 0xf4f1e8);
     }
     addTree(hb.x, hb.z, -gs * 4.0, HD / 2 + 5.2, a, 42, 0);
     addTree(hb.x, hb.z, gs * 4.9, HD / 2 + 6.8, a, 77, 1);
