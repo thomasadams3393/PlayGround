@@ -35,6 +35,11 @@ export class Cosmos {
     this.ptr = new Map();
     this.drag = null; this.pinch = null;
     this.markers = []; this.markerEls = [];
+    this._secretTier = app.secret ? 2 : 0;
+    this._secretEffect = null;
+    this._secretSamples = [];
+    this._secretLastSample = 0;
+    this._secretRevealTimer = 0;
     this.sim = { playing: true, reverse: false, speed: 1, time: 0, animT: 0, hz: false, era: 'Present Day' };
     this.sector = null; this.system = null;
     this._lastFrame = performance.now();
@@ -145,6 +150,8 @@ export class Cosmos {
     core.scale.set(56, 56, 1); core.position.set(0, 0, 0); this.galaxyGroup.add(core);
     const core2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.glowW, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
     core2.scale.set(18, 18, 1); core2.position.set(0, 0, 0); this.galaxyGroup.add(core2);
+    this._galaxyCore = core;
+    this._galaxyCore2 = core2;
 
     // nebular clouds scattered along the arms
     const nebCols = ['#ff6f9f', '#5ac8ff', '#9b7bff', '#ffb061', '#45e0c0', '#ff7e6b', '#6f8cff'];
@@ -194,6 +201,7 @@ export class Cosmos {
       this.orbit.tyaw = this.drag.yaw - (e.clientX - this.drag.sx) * k;
       this.orbit.tpitch = clamp(this.drag.pitch - (e.clientY - this.drag.sy) * k, 0.1, 1.52);
       this.orbit.idle = 0;
+      if (this.view === 'galaxy') this._secretSpinSample(e.clientX, e.clientY);
       if (this.view === 'galaxy') { const ro = document.getElementById('spin-readout'); if (ro) { ro.style.opacity = '1'; ro.textContent = `ROTATING · ${(Math.abs(e.clientX - this.drag.sx) * k).toFixed(2)} RAD`; } }
     });
     const end = e => {
@@ -212,6 +220,49 @@ export class Cosmos {
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
     c.addEventListener('wheel', e => { e.preventDefault(); this.app.audio.unlock(); const l = this.limits(); this.orbit.tdist = clamp(this.orbit.tdist * Math.exp(e.deltaY * 0.0011), l.min, l.max); this.orbit.idle = 0; }, { passive: false });
     c.addEventListener('contextmenu', e => e.preventDefault());
+  }
+
+  _secretSpinSample(x, y) {
+    if (this._secretTier >= 2) return;
+    const now = performance.now();
+    this._secretSamples.push({ x, y, t: now });
+    this._secretSamples = this._secretSamples.filter(s => now - s.t < 260);
+    if (now - this._secretLastSample < 20) return;
+    this._secretLastSample = now;
+    if (this._secretSamples.length < 2) return;
+    let travel = 0, elapsed = 0;
+    for (let i = 1; i < this._secretSamples.length; i++) {
+      const a = this._secretSamples[i - 1], b = this._secretSamples[i];
+      travel += Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    }
+    elapsed = now - this._secretSamples[0].t;
+    const speed = elapsed > 0 ? travel / elapsed : 0;
+
+    // Phone flicks of roughly 45–65 px/sustain in ~200 ms reach Tier 1.
+    // A stronger 150 px/s Sustainable burst reaches Tier 2.
+    if (speed > 1.9 && this._secretTier < 1) this._triggerSecretTier1();
+    if (speed > 3.8 && this._secretTier >= 1) this._triggerSecretTier2();
+  }
+
+  _triggerSecretTier1() {
+    if (this._secretTier >= 1) return;
+    this._secretTier = 1;
+    this._secretEffect = { tier: 1, t: 0, duration: 1.8, rings: [], sparkles: [] };
+    this.app.audio.sfx('ui');
+  }
+
+  _triggerSecretTier2() {
+    if (this._secretTier >= 2) return;
+    this._secretTier = 2;
+    this._secretEffect = { tier: 2, t: 0, duration: 5.8, phase: 'collapse' };
+    this.app.audio.sfx('success');
+    import('./util.js').then(({ writeSecret }) => {
+      writeSecret();
+      this.app.secret = true;
+      this.app.buildGalaxyMarkers?.();
+      this.app.refreshGalaxyUi?.();
+      this._secretRevealTimer = 0.15;
+    }).catch(() => {});
   }
 
   limits() {
@@ -608,10 +659,71 @@ export class Cosmos {
     }
     if (this.view === 'galaxy') {
       this.galaxyGroup.rotation.y += dt * 0.004;
+      this._updateSecretEffect(dt);
       this._updateMarkers();
     }
     this.renderer.render(this.scene, this.camera);
   }
+  _updateSecretEffect(dt) {
+    if (!this._secretEffect) return;
+    const e = this._secretEffect;
+    e.t += dt;
+    if (e.tier === 1) {
+      const u = clamp(e.t / e.duration, 0, 1);
+      if (this._galaxyCore) {
+        const s = 56 * (1 + u * 0.42);
+        this._galaxyCore.scale.set(s, s, 1);
+        this._galaxyCore.material.opacity = 0.8 * (1 - u * 0.28);
+      }
+      if (this._galaxyCore2) {
+        const s = 18 * (1 + u * 0.75);
+        this._galaxyCore2.scale.set(s, s, 1);
+        this._galaxyCore2.material.opacity = 0.85 * (1 - u * 0.45);
+      }
+      if (e.t > e.duration) {
+        this._secretEffect = null;
+        if (this._galaxyCore) { this._galaxyCore.scale.set(56, 56, 1); this._galaxyCore.material.opacity = 0.8; }
+        if (this._galaxyCore2) { this._galaxyCore2.scale.set(18, 18, 1); this._galaxyCore2.material.opacity = 0.85; }
+      }
+    } else if (e.tier === 2) {
+      const u = clamp(e.t / e.duration, 0, 1);
+      const collapse = clamp(e.t / 2.0, 0, 1);
+      if (this._galaxyCore) {
+        const s = 56 * (1 - collapse * 0.88);
+        this._galaxyCore.scale.set(s, s, 1);
+        this._galaxyCore.material.opacity = 0.8 * (1 - collapse * 0.92);
+      }
+      if (this._galaxyCore2) {
+        const s = 18 * (1 - collapse * 0.9);
+        this._galaxyCore2.scale.set(s, s, 1);
+        this._galaxyCore2.material.opacity = 0.85 * (1 - collapse * 0.9);
+      }
+      if (this.galaxyPoints) {
+        if (e.t < 2.2) this.galaxyPoints.rotation.z += dt * (0.8 + collapse * 2.4);
+        if (e.t >= 2.2 && e.t < 3.5) {
+          this.galaxyPoints.scale.setScalar(Math.max(0.08, 1 - (e.t - 2.2) * 0.7));
+        } else if (e.t >= 3.5) {
+          const rebirth = clamp((e.t - 3.5) / 1.7, 0, 1);
+          this.galaxyPoints.scale.setScalar(0.08 + rebirth * 0.92);
+          if (this._galaxyCore) {
+            const s = 56 * rebirth;
+            this._galaxyCore.scale.set(s, s, 1); this._galaxyCore.material.opacity = rebirth;
+          }
+          if (this._galaxyCore2) {
+            const s = 18 * rebirth;
+            this._galaxyCore2.scale.set(s, s, 1); this._galaxyCore2.material.opacity = rebirth * 0.85;
+          }
+        }
+      }
+      if (u >= 1) {
+        this._secretEffect = null;
+        if (this.galaxyPoints) this.galaxyPoints.scale.set(1, 1, 1);
+        if (this._galaxyCore) { this._galaxyCore.scale.set(56, 56, 1); this._galaxyCore.material.opacity = 0.8; }
+        if (this._galaxyCore2) { this._galaxyCore2.scale.set(18, 18, 1); this._galaxyCore2.material.opacity = 0.85; }
+      }
+    }
+  }
+
   _applyCamera() {
     const o = this.orbit; const sp = Math.sin(o.pitch), cp = Math.cos(o.pitch);
     this.camera.position.set(sp * Math.sin(o.yaw) * o.dist, cp * o.dist, sp * Math.cos(o.yaw) * o.dist);
