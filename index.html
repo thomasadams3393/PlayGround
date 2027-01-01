@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#111827"><title>Super Easy, Barely a Felony V.3D</title>
+<link rel="stylesheet" href="css/fonts.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111827;color:#fff;font-family:Nunito,system-ui,sans-serif;touch-action:none}#scene{position:fixed;inset:0;width:100%;height:100%;display:block}#scene canvas{width:100%!important;height:100%!important;display:block}.overlay{position:fixed;inset:0;z-index:10}.hidden{display:none!important}
+#loading{display:grid;place-items:center;background:linear-gradient(150deg,#172a42,#10151f)}.loadbox{text-align:center}.brand small{color:#78d7ff;letter-spacing:.18em;font-weight:900}.brand h1{margin:.18em 0;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(42px,10vw,92px);line-height:.82;text-transform:uppercase;text-shadow:4px 5px 0 #b64a32}.bar{width:min(300px,70vw);height:8px;border-radius:99px;background:#344052;margin:18px auto;overflow:hidden}.bar i{display:block;height:100%;width:12%;background:#f6c84b;border-radius:99px;transition:width .2s}
+#title{background:linear-gradient(160deg,rgba(24,92,155,.38),rgba(10,14,24,.86));align-items:end}.title-card{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:min(440px,calc(100% - 36px));padding:18px;border:1px solid rgba(255,255,255,.16);border-radius:22px;background:rgba(13,18,28,.86);box-shadow:0 20px 60px #0008;backdrop-filter:blur(8px)}.title-card h1{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(38px,8.5vw,68px);line-height:.82;margin:0 0 14px}.title-card h1 em{display:block;color:#f6c84b;font-style:normal}.title-card .hero{display:flex;gap:12px;align-items:center}.hero canvas{width:118px;height:140px;border-radius:14px;border:2px solid #f6c84b}.hero b{color:#f6c84b}.hero p{margin:4px 0 0;color:#dce7f2;font-size:13px}.start{width:100%;height:58px;margin-top:16px;border:0;border-radius:14px;background:#f6c84b;color:#151922;font-family:"Barlow Condensed",Impact,sans-serif;font-size:25px;font-weight:900;box-shadow:0 7px 0 #a96f27}
+#hud{pointer-events:none}.topbar{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;justify-content:space-between}.pill{height:42px;border-radius:12px;padding:8px 12px;background:#111827d9;border:1px solid #ffffff22;font-family:"Barlow Condensed",sans-serif;font-weight:800}.speed{font-size:28px;color:#f6c84b}.speed small{font-size:12px;color:#fff}.location{font-size:14px;max-width:48vw;text-align:right}.mini{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(150px,calc(env(safe-area-inset-bottom) + 150px));width:150px;height:150px;border:3px solid #ffffff55;border-radius:50%;overflow:hidden;background:#152538}.mini canvas{width:100%;height:100%}.controls{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:end;pointer-events:none}.pedals{display:flex;gap:10px}.control{pointer-events:auto;border:1px solid #ffffff44;border-radius:18px;background:#111827cc;color:#fff;font-family:"Barlow Condensed",sans-serif;font-weight:900;user-select:none}.gas{width:82px;height:82px;border-radius:50%;font-size:22px;color:#f6c84b}.brake{width:68px;height:68px;border-radius:50%;font-size:18px}.steer{position:relative;width:134px;height:134px;border-radius:50%;pointer-events:auto}.steer button{position:absolute;width:58px;height:58px;border:0;border-radius:50%;background:#111827cc;color:#fff;font-size:26px}.steer .left{left:4px;top:38px}.steer .right{right:4px;top:38px}#pause{display:grid;place-items:center;background:#090d14b8}.pause-card{width:min(360px,calc(100% - 32px));padding:20px;border-radius:20px;background:#171d29;text-align:center}.pause-card button{width:100%;height:50px;margin-top:8px;border:0;border-radius:12px;background:#f6c84b;color:#151922;font-weight:900}.pause-card button.secondary{background:#30394a;color:#fff}@media(min-width:760px){.mini{width:190px;height:190px}.steer{width:150px;height:150px}.steer button{width:66px;height:66px}.gas{width:96px;height:96px}}
+@media(pointer:fine){.controls{display:none}.mini{bottom:16px}}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="loading" class="overlay"><div class="loadbox"><div class="brand"><small>OFFLINE · TULSA</small><h1>Super Easy<br><span style="color:#fff">Barely a Felony</span></h1></div><div class="bar"><i id="loadbar"></i></div><div id="loadtext">Loading Tulsa…</div></div></div>
+<div id="title" class="overlay hidden"><div class="title-card"><h1>Super Easy <em>Barely a Felony</em></h1><div class="hero"><canvas id="heroPortrait" width="236" height="280"></canvas><div><b>BEANN · #1 · S-TIER</b><p>Blue/black Chiron<br>Always smoking. Never hurrying. Still first.</p></div></div><button id="start" class="start">HIT THE STREETS</button></div></div>
+<div id="hud" class="overlay hidden"><div class="topbar"><div class="pill"><span class="speed" id="speed">0 <small>MPH</small></span></div><div class="pill location" id="location">Tulsa</div></div><div class="mini"><canvas id="map" width="300" height="300"></canvas></div><div class="controls"><div class="steer"><button class="left" data-key="left">◀</button><button class="right" data-key="right">▶</button></div><div class="pedals"><button class="control brake" data-key="brake">BRAKE</button><button class="control gas" data-key="gas">GAS</button></div></div></div>
+<div id="pause" class="overlay hidden"><div class="pause-card"><h2>PAUSED</h2><button id="resume">RESUME</button><button id="restart" class="secondary">RESTART RUN</button></div></div>
+<script src="js/vendor/three.min.js"></script><script src="js/util.js"></script><script src="js/geo.js"></script><script src="js/nav.js"></script><script src="js/world.js"></script><script src="js/world-buildings.js"></script><script src="js/cars.js"></script><script src="js/characters.js"></script>
+<script>
+(async function(){
+const $=s=>document.querySelector(s), sceneEl=$('#scene');
+let map,nav,scene,camera,renderer,car,character,wheels=[],state='loading',last=performance.now();
+const input={left:false,right:false,gas:false,brake:false};let pos={x:-1632,z:-1322,y:0,yaw:0},speed=0,orbitYaw=0,cameraPitch=.48;
+function setLoad(n,t){$('#loadbar').style.width=n+'%';$('#loadtext').textContent=t}
+try{
+ setLoad(22,'Loading offline Tulsa map…');const r=await fetch('data/tulsa-map.json',{cache:'force-cache'});if(!r.ok)throw Error('Map fetch failed');map=await r.json();setLoad(55,'Building roads and skyline…');
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x88b9df);scene.fog=new THREE.Fog(0x88b9df,650,2600);camera=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.15,4200);renderer=new THREE.WebGLRenderer({antialias:innerWidth>700,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.5:2));renderer.setSize(innerWidth,innerHeight);renderer.outputEncoding=THREE.sRGBEncoding;sceneEl.appendChild(renderer.domElement);
+ SBF.world.buildBase(scene,map);setLoad(78,'Adding buildings and landmarks…');
+ if(SBF.world.buildStructures)SBF.world.buildStructures(scene,map);if(SBF.world.finalizeChunks)SBF.world.finalizeChunks(scene);
+ nav=SBF.nav.build(map);
+ setLoad(92,'Preparing Beann’s Chiron…');car=SBF.cars.makeHeroCar('chiron',0x16375d);car.position.set(pos.x,0,pos.z);scene.add(car);wheels=car.userData.wheels||[];
+ const Beann=SBF.characters.BY_ID.beann;const cv=$('#heroPortrait');SBF.characters.drawPortrait(cv,Beann,{});
+ setLoad(100,'Ready');await new Promise(r=>setTimeout(r,220));$('#loading').classList.add('hidden');$('#title').classList.remove('hidden');state='title';
+}catch(e){setLoad(100,'Could not start: '+e.message);console.error(e)}
+function resetRun(){pos={x:-1632,z:-1322,y:0,yaw:0};speed=0;car.position.set(pos.x,0,pos.z);car.rotation.y=pos.yaw}
+$('#start').onclick=()=>{$('#title').classList.add('hidden');$('#hud').classList.remove('hidden');resetRun();state='playing';last=performance.now()};$('#resume').onclick=()=>{$('#pause').classList.add('hidden');state='playing';last=performance.now()};$('#restart').onclick=()=>{resetRun();$('#pause').classList.add('hidden');state='playing'};
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape'&&state==='playing')pause();if(e.code==='Escape'&&state==='paused')resume()});addEventListener('keyup',e=>{keys[e.code]=false});addEventListener('blur',()=>{Object.keys(input).forEach(k=>input[k]=false)});document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause()});
+function pause(){state='paused';$('#pause').classList.remove('hidden')}function resume(){state='playing';$('#pause').classList.add('hidden')}
+for(const b of document.querySelectorAll('[data-key]')){const k=b.dataset.key;const on=e=>{e.prevent.preventDefault?e.preventDefault():e.preventDefault();input[k]=true;b.setPointerCapture?.(e.pointerId)};const off=e=>{input[k]=false};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off)}
+// Camera drag on the canvas only
+let drag=null;renderer?.domElement.addEventListener('pointerdown',e=>{if(state!== 'playing')return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId)});renderer?.domElement.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id){orbitYaw-=(e.clientX-drag.x)*.006;cameraPitch=Math.max(.18,Math.min(.85,cameraPitch-(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY}});renderer?.domElement.addEventListener('pointerup',()=>drag=null);
+// gamepad
+let gpIndex=null;addEventListener('gamepadconnected',e=>gpIndex=e.gamepad.index);addEventListener('gamepaddisconnected',()=>gpIndex=null);
+function tick(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(state==='playing')update(dt);if(renderer&&scene&&camera)renderer.render(scene,camera);requestAnimationFrame(tick)}
+function update(dt){
+ let gas=input.gas||keys.KeyW||keys.ArrowUp,brake=input.brake||keys.KeyS||keys.ArrowDown,left=input.left||keys.KeyA||keys.ArrowLeft,right=input.right||keys.KeyD||keys.ArrowRight;
+ if(gpIndex!=null){const gp=navigator.getGamepads()[gpIndex];if(gp){left=left||gp.axes[0]<-.25;right=right||gp.axes[0]>.25;gas=gas||gp.buttons[7]?.value>.15;brake=brake||gp.buttons[6]?.value>.15}}
+ if(gas)speed+=22*dt;if(brake)speed-=32*dt;if(!gas&&!brake)speed*=Math.pow(.985,dt*60);speed=Math.max(-12,Math.min(58,speed));
+ if(Math.abs(speed)>1){const steer=(left?-1:0)+(right?1:0);pos.yaw+=steer*Math.sign(speed)*dt*(.55+Math.min(Math.abs(speed)/70,.55));}
+ const dx=Math.sin(pos.yaw)*speed*dt,dz=Math.cos(pos.y)*0 + Math.cos(pos.yaw)*speed*dt;pos.x+=dx;pos.z+=dz;
+ const meta=map.meta,margin=22;pos.x=Math.max(meta.minX+margin,Math.min(meta.maxX-margin,pos.x));pos.z=Math.max(meta.minZ+margin,Math.min(meta.maxZ-margin,pos.z));
+ if(nav&&nav.heightAt){const h=nav.heightAt(pos.x,pos.z);if(Number.isFinite(h))pos.y=h} else pos.y=0;car.position.set(pos.x,pos.y,pos.z);car.rotation.y=pos.yaw;
+ for(const w of wheels){w.pivot.rotation.z-=speed*dt/(w.mesh?.geometry?.parameters?.radius||.5)}
+ let desiredYaw=orbitYaw||0;if(Math.abs(speed)<2){orbitYaw*=.94}else{orbitYaw+=( (desiredYaw||0)-orbitYaw)*.02}
+ const dist=18+Math.min(Math.abs(speed)*.09,7),behind=new THREE.Vector3(Math.sin(pos.yaw)*dist,0,Math.cos(pos.yaw)*dist);camera.position.set(pos.x-behind.x, pos.y+7+Math.sin(cameraPitch)*12, pos.z-behind.z);camera.lookAt(pos.x, pos.y+2.2, pos.z);
+ $('#speed').innerHTML=Math.round(Math.abs(speed)*2.24)+' <small>MPH</small>';if(nav&&nav.locationName)$('#location').textContent=nav.locationName(pos.x,pos.z);drawMini()
+}
+function drawMini(){const cv=$('#map'),ctx=cv.getContext('2d');if(!nav||!nav.mapCanvas)return;const src=nav.mapCanvas,cw=cv.width,ch=cv.height;ctx.clearRect(0,0,cw,ch);ctx.save();ctx.beginPath();ctx.arc(cw/2,ch/2,cw/2-2,0,7);ctx.clip();const [mx,my]=src.toMap(pos.x,pos.z);const scale=Math.max(cw/700,ch/700);ctx.translate(cw/2,ch/2);ctx.rotate(-pos.yaw);ctx.translate(-mx*scale,-my*scale);ctx.drawImage(src.canvas,0,0,src.width,src.height,0,0,src.width*scale,src.height*scale);ctx.restore();ctx.fillStyle='#f6c84b';ctx.beginPath();ctx.moveTo(cw/2,ch/2-12);ctx.lineTo(cw/2-8,ch/2+9);ctx.lineTo(cw/2+8,ch/2+9);ctx.closePath();ctx.fill()}
+addEventListener('resize',()=>{camera&& (camera.aspect=innerWidth/innerHeight,camera.updateProjectionMatrix());renderer&&renderer.setSize(innerWidth,innerHeight)});
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

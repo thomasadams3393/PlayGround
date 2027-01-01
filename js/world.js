@@ -197,6 +197,7 @@
 
   W.chunks = new Map();
   W._ = { getChunk, addBox, addPanel, trFn, fillPoly, ptsOf, CH, COL, mat4: _m, quat: _q, vec: _v, scale: _s, Y_AXIS };
+  W.finalizeChunks = finalizeChunks;
   W.buildBase = function (scene, map) {
     W.scene = scene; W.map = map; W.chunks.clear();
     // ground slab
