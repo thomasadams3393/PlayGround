@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#03050b">
+  <meta name="description" content="PRIMORDIA — a cosmic-to-microscopic evolution odyssey. Spin a 54,644-star Milky Way, shape a cell, evolve a species, build a civilization and conquer the stars.">
+  <title>PRIMORDIA — Evolution Without Limits</title>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body data-view="galaxy" data-stage="0">
+  <div id="app">
+    <canvas id="cosmic-canvas" aria-label="PRIMORDIA cosmic view"></canvas>
+    <canvas id="cell-canvas" class="hidden" aria-label="Cellbound microscopic world"></canvas>
+    <canvas id="stage-canvas" class="hidden" aria-label="Stage world"></canvas>
+    <div id="cosmic-vignette"></div>
+
+    <header id="topbar" class="hud-hideable">
+      <button id="brand" class="brand" aria-label="Return to Milky Way">
+        <span class="brand-orb"><i></i></span>
+        <span class="brand-text"><b>PRIMORDIA</b><small>EVOLUTION WITHOUT LIMITS</small></span>
+      </button>
+      <nav id="breadcrumb" aria-label="Breadcrumb"></nav>
+      <div class="top-actions">
+        <span id="fps-pill" class="fps-pill" title="Render rate">60 FPS</span>
+        <button id="btn-mute" class="icon-btn" aria-label="Toggle sound" title="Sound">♪</button>
+        <button id="btn-hud" class="icon-btn" aria-label="Hide HUD" title="Hide HUD (H)">◫</button>
+        <button id="btn-settings" class="icon-btn" aria-label="Settings" title="Settings">⚙</button>
+        <button id="btn-menu" class="icon-btn menu-btn" aria-label="Menu" title="Menu">☰</button>
+      </div>
+    </header>
+
+    <div id="cosmic-ui">
+      <!-- GALAXY -->
+      <section id="galaxy-ui" class="cosmic-layer active">
+        <div class="hero-panel hud-hideable" id="hero-panel">
+          <div class="eyebrow"><span class="pulse-dot"></span> GALACTIC ATLAS <span class="sep">/</span> SECTOR 000</div>
+          <h1>A galaxy of<br><em>possibility.</em></h1>
+          <p class="hero-copy">Every star is a door. Every world is a blank page. Begin as a single cell and write the story of a species that outlives its sun.</p>
+          <div class="hero-stats">
+            <div><b>54,644</b><span>catalogued stars</span></div>
+            <div><b>214B+</b><span>explorable systems</span></div>
+            <div><b>05</b><span>stages of life</span></div>
+          </div>
+          <div class="hero-cta">
+            <button id="btn-open-search" class="btn btn-primary"><span class="btn-ic">⌕</span> Explore the stars</button>
+            <button id="btn-open-sectors" class="btn btn-ghost">Deep sectors <span>→</span></button>
+          </div>
+        </div>
+        <div id="markers" class="markers"></div>
+        <div id="spin-readout" class="spin-readout" aria-hidden="true"></div>
+
+        <aside id="search-drawer" class="glass drawer hud-hideable" aria-label="Galaxy search">
+          <div class="drawer-head">
+            <div><span class="kicker">NAVIGATION</span><h3>Search &amp; jump</h3></div>
+            <button id="btn-close-search" class="mini-x" aria-label="Close search">✕</button>
+          </div>
+          <div class="search-box"><span>⌕</span><input id="search-input" type="text" placeholder="Search landmarks, stars…" autocomplete="off"><kbd>/</kbd></div>
+          <div class="drawer-label">FAMOUS LANDMARKS</div>
+          <div id="landmark-list" class="landmark-list"></div>
+          <div class="drawer-label">RANDOM DISCOVERY</div>
+          <div class="discovery-row">
+            <button class="discovery-btn" data-discover="habitable"><i class="disc teal"></i>Habitable world</button>
+            <button class="discovery-btn" data-discover="blackhole"><i class="disc amber"></i>Black hole</button>
+            <button class="discovery-btn" data-discover="pulsar"><i class="disc violet"></i>Pulsar</button>
+          </div>
+          <div class="drawer-label">SECTOR COORDINATES</div>
+          <div class="coord-row">
+            <label>X<input id="coord-x" type="number" value="0" inputmode="numeric"></label>
+            <label>Y<input id="coord-y" type="number" value="0" inputmode="numeric"></label>
+            <label>Z<input id="coord-z" type="number" value="0" inputmode="numeric"></label>
+            <button id="btn-coord-jump" class="btn btn-primary btn-sm">JUMP</button>
+          </div>
+        </aside>
+
+        <div id="world-card" class="glass world-card hud-hideable hidden"></div>
+
+        <div class="galaxy-dock hud-hideable">
+          <div class="dock-hint"><span class="mouse-ic">◉</span> DRAG TO SPIN <i></i> SCROLL TO ZOOM <i></i> CLICK ANY STAR</div>
+          <div class="dock-right">
+            <span id="galaxy-engine" class="engine-badge"><i></i> SHADER-FREE WEBGL</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTOR -->
+      <section id="sector-ui" class="cosmic-layer">
+        <div class="sector-head glass hud-hideable">
+          <div class="eyebrow"><span class="pulse-dot"></span> DEEP SECTOR EXPLORER</div>
+          <h2 id="sector-title">SECTOR [0, 0, 0]</h2>
+          <p id="sector-sub">20 × 20 × 20 light-years · deterministic seed</p>
+          <div class="sector-stats"><div><b id="sector-count">—</b><span>systems in volume</span></div><div><b id="sector-density">—</b><span>stellar density</span></div><div><b>214B+</b><span>total systems</span></div></div>
+        </div>
+        <div class="sector-nav glass hud-hideable">
+          <div class="drawer-label">DIRECTIONAL STEP</div>
+          <div class="step-grid" id="step-grid">
+            <button data-step="-1,0,0">−X</button><button data-step="1,0,0">+X</button>
+            <button data-step="0,-1,0">−Y</button><button data-step="0,1,0">+Y</button>
+            <button data-step="0,0,-1">−Z</button><button data-step="0,0,1">+Z</button>
+          </div>
+          <div class="drawer-label">DIRECT JUMP</div>
+          <div class="coord-row compact">
+            <label>X<input id="sector-x" type="number" inputmode="numeric"></label>
+            <label>Y<input id="sector-y" type="number" inputmode="numeric"></label>
+            <label>Z<input id="sector-z" type="number" inputmode="numeric"></label>
+            <button id="sector-jump-btn" class="btn btn-primary btn-sm">GO</button>
+          </div>
+          <button id="btn-scan-sector" class="btn btn-scan"><span class="scan-ic">◎</span> SCAN SECTOR <small>RADAR PING</small></button>
+          <div id="sector-tags" class="sector-tags"></div>
+          <button id="btn-sector-back" class="btn btn-ghost btn-sm full">← Return to Milky Way</button>
+        </div>
+        <aside id="sector-inspector" class="glass system-inspector hud-hideable hidden"></aside>
+        <div class="galaxy-dock hud-hideable"><div class="dock-hint">DRAG TO ORBIT <i></i> CLICK A STAR <i></i> SCAN FOR SIGNALS</div></div>
+      </section>
+
+      <!-- SYSTEM -->
+      <section id="system-ui" class="cosmic-layer">
+        <div id="body-labels" class="body-labels"></div>
+        <aside id="system-left" class="glass system-left hud-hideable"></aside>
+        <aside id="system-inspector" class="glass system-inspector hud-hideable hidden"></aside>
+        <div id="system-forge-bar" class="system-forge-bar hud-hideable">
+          <button id="btn-open-forge" class="btn btn-ghost btn-sm">✦ COSMIC FORGE</button>
+          <button id="btn-system-sector" class="btn btn-ghost btn-sm">◎ SECTOR</button>
+          <button id="btn-system-galaxy" class="btn btn-ghost btn-sm">✦ MILKY WAY</button>
+        </div>
+        <div id="time-panel" class="glass time-panel hud-hideable">
+          <div class="time-top">
+            <div><span class="kicker">TIME ENGINE</span><b id="time-label">Present Day</b></div>
+            <div class="time-readout"><span id="time-value">+0.00</span> <small>BY</small></div>
+          </div>
+          <div class="time-controls">
+            <button id="time-play" class="tc-btn play" title="Play / Pause">▶</button>
+            <button id="time-reverse" class="tc-btn" title="Reverse time">⇆</button>
+            <button class="tc-btn speed" data-speed="0.5">0.5×</button>
+            <button class="tc-btn speed active" data-speed="1">1×</button>
+            <button class="tc-btn speed" data-speed="4">4×</button>
+            <button class="tc-btn speed" data-speed="20">20×</button>
+            <button id="btn-hz" class="tc-btn hz" title="Toggle habitable zone">HZ</button>
+          </div>
+          <input id="time-slider" type="range" min="-4.6" max="7.5" step="0.01" value="0" aria-label="Time scrubber">
+          <div class="era-row" id="era-row"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- STAGE HUD OVERLAY (populated per stage) -->
+    <div id="stage-ui"></div>
+
+    <!-- FLOATING -->
+    <div id="modal-root"></div>
+    <div id="toasts" aria-live="polite"></div>
+    <button id="hud-restore" class="hidden" aria-label="Show HUD">◫ Show HUD</button>
+    <div id="fade" class="fade"></div>
+    <div id="loading">
+      <div class="loader-orb"><i></i><i></i><i></i></div>
+      <div class="loader-brand">PRIMORDIA</div>
+      <div class="loader-sub" id="loader-sub">Igniting 54,644 stars…</div>
+      <div class="loader-bar"><i id="loader-bar-fill"></i></div>
+    </div>
+  </div>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
