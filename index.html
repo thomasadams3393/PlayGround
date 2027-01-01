@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05060d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Universe Physics Simulator</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="sky" aria-label="Universe simulation"></canvas>
+
+<!-- HUD -->
+<header id="hud-top">
+  <button id="sceneChip" class="glass chip" aria-label="Scenes and menu">
+    <span class="brand-orb"></span>
+    <span class="chip-text"><small>UNIVERSE</small><strong id="sceneName">Milky Way</strong></span>
+    <svg viewBox="0 0 24 24" class="chev"><path d="M8 10l4 4 4-4"/></svg>
+  </button>
+  <div class="top-right">
+    <button id="modeBtn" class="glass pill mode" aria-label="Toggle sandbox or observe mode"><span class="dot"></span><span id="modeText">Sandbox</span></button>
+    <button id="menuBtn" class="glass round" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</header>
+
+<div id="subhud">
+  <button id="clockChip" class="glass mini" aria-label="Simulation time"><span id="clockText">0 yr</span></button>
+  <button id="solarJump" class="glass mini accent hidden" aria-label="Visit the embedded Solar System">☉ Solar System</button>
+  <div id="expansionChip" class="glass mini hidden"><span class="exp-dot"></span><span id="expansionText">a 1.000</span></div>
+</div>
+
+<div id="hint" class="hint"></div>
+
+<!-- Bottom dock -->
+<footer id="dock">
+  <div class="timepill glass" role="group" aria-label="Time controls">
+    <button id="slowerBtn" aria-label="Slow down time"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button id="playBtn" class="play" aria-label="Pause or play"><svg viewBox="0 0 24 24" id="playIcon"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+    <span id="speedText" class="speed">1×</span>
+    <button id="fasterBtn" aria-label="Speed up time"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+  <button id="catalogBtn" class="glass catalog-fab" aria-label="Open catalog">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="9.5" ry="4.2" transform="rotate(-28 12 12)"/><circle cx="19" cy="7.2" r="1.5" fill="currentColor" stroke="none"/></svg>
+    <span>Catalog</span><b id="bodyCount">0</b>
+  </button>
+</footer>
+
+<!-- Generic bottom sheet -->
+<section id="sheet" class="sheet" aria-hidden="true">
+  <div class="sheet-grip" id="sheetGrip"><span></span></div>
+  <div class="sheet-head">
+    <div>
+      <p class="eyebrow" id="sheetEyebrow">UNIVERSE</p>
+      <h2 id="sheetTitle">Catalog</h2>
+    </div>
+    <button id="sheetClose" class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div id="sheetBody" class="sheet-body"></div>
+  <div id="sheetFoot" class="sheet-foot"></div>
+</section>
+
+<!-- Drag ghost -->
+<div id="ghost" class="ghost hidden"><div class="ghost-orb"></div><span id="ghostLabel"></span></div>
+<div id="dropHint" class="drop-hint hidden">Drop into space · flick to fling into orbit</div>
+<div id="toast" class="toast"></div>
+<div id="flash" class="flash"></div>
+<div id="fatal" class="fatal hidden"></div>
+
+<script src="js/core.js"></script>
+<script src="js/bodies.js"></script>
+<script src="js/render.js"></script>
+<script src="js/render2.js"></script>
+<script src="js/presets.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/saves.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
