@@ -63,16 +63,16 @@ function update(dt){
  let gas=input.gas||keys.KeyW||keys.ArrowUp,brake=input.brake||keys.KeyS||keys.ArrowDown,left=input.left||keys.KeyA||keys.ArrowLeft,right=input.right||keys.KeyD||keys.ArrowRight;
  if(gpIndex!=null){const gp=navigator.getGamepads()[gpIndex];if(gp){left=left||gp.axes[0]<-.25;right=right||gp.axes[0]>.25;gas=gas||gp.buttons[7]?.value>.15;brake=brake||gp.buttons[6]?.value>.15}}
  if(gas)speed+=22*dt;if(brake)speed-=32*dt;if(!gas&&!brake)speed*=Math.pow(.985,dt*60);speed=Math.max(-12,Math.min(58,speed));
- if(Math.abs(speed)>1){const steer=(left?-1:0)+(right?1:0);pos.yaw+=steer*Math.sign(speed)*dt*(.55+Math.min(Math.abs(speed)/70,.55));}
- const dx=Math.sin(pos.yaw)*speed*dt,dz=Math.cos(pos.y)*0 + Math.cos(pos.yaw)*speed*dt;pos.x+=dx;pos.z+=dz;
+ if(Math.abs(speed)>1){const steer=(left?-1:0)+(right?1:0);pos.yaw-=steer*Math.sign(speed)*dt*(.55+Math.min(Math.abs(speed)/70,.55));}
+ const dx=-Math.sin(pos.yaw)*speed*dt,dz=-Math.cos(pos.yaw)*speed*dt;pos.x+=dx;pos.z+=dz;
  const meta=map.meta,margin=22;pos.x=Math.max(meta.minX+margin,Math.min(meta.maxX-margin,pos.x));pos.z=Math.max(meta.minZ+margin,Math.min(meta.maxZ-margin,pos.z));
  if(nav&&nav.heightSample){const hs=nav.heightSample(pos.x,pos.z,pos.y);if(hs){if(hs.seg)pos.y=hs.y;else if(hs.falling)pos.y=Math.max(0,pos.y-14*dt)}}else pos.y=0;car.position.set(pos.x,pos.y,pos.z);car.rotation.y=pos.yaw;
  for(const w of wheels){w.pivot.rotation.z-=speed*dt/(w.mesh?.geometry?.parameters?.radius||.5)}
  placeCamera();
  $('#speed').innerHTML=Math.round(Math.abs(speed)*2.24)+' <small>MPH</small>';if(nav&&nav.locationName)$('#location').textContent=nav.locationName(pos.x,pos.z);drawMini()
 }
-function placeCamera(){let desiredYaw=orbitYaw||0;if(Math.abs(speed)<2){orbitYaw*=.94}else{orbitYaw+=( (desiredYaw||0)-orbitYaw)*.02}const dist=18+Math.min(Math.abs(speed)*.09,7),behind=new THREE.Vector3(Math.sin(pos.yaw)*dist,0,Math.cos(pos.yaw)*dist);camera.position.set(pos.x-behind.x,pos.y+7+Math.sin(cameraPitch)*12,pos.z-behind.z);camera.lookAt(pos.x,pos.y+2.2,pos.z);SBF.world.updateVisibility?.(camera.position.x,camera.position.z,1500)}
-function drawMini(){const cv=$('#map'),ctx=cv.getContext('2d');if(!nav||!nav.mapCanvas)return;const src=nav.mapCanvas,cw=cv.width,ch=cv.height;ctx.clearRect(0,0,cw,ch);ctx.save();ctx.beginPath();ctx.arc(cw/2,ch/2,cw/2-2,0,7);ctx.clip();const [mx,my]=src.toMap(pos.x,pos.z);const scale=Math.max(cw/700,ch/700);ctx.translate(cw/2,ch/2);ctx.rotate(-pos.yaw);ctx.translate(-mx*scale,-my*scale);ctx.drawImage(src.canvas,0,0,src.width,src.height,0,0,src.width*scale,src.height*scale);ctx.restore();ctx.fillStyle='#f6c84b';ctx.beginPath();ctx.moveTo(cw/2,ch/2-12);ctx.lineTo(cw/2-8,ch/2+9);ctx.lineTo(cw/2+8,ch/2+9);ctx.closePath();ctx.fill()}
+function placeCamera(){let desiredYaw=orbitYaw||0;if(Math.abs(speed)<2){orbitYaw*=.94}else{orbitYaw+=( (desiredYaw||0)-orbitYaw)*.02}const dist=18+Math.min(Math.abs(speed)*.09,7),behind=new THREE.Vector3(Math.sin(pos.yaw)*dist,0,Math.cos(pos.yaw)*dist);camera.position.set(pos.x+behind.x,pos.y+7+Math.sin(cameraPitch)*12,pos.z+behind.z);camera.lookAt(pos.x,pos.y+2.2,pos.z);SBF.world.updateVisibility?.(camera.position.x,camera.position.z,1500)}
+function drawMini(){const cv=$('#map'),ctx=cv.getContext('2d');if(!nav||!nav.mapCanvas)return;const src=nav.mapCanvas,cw=cv.width,ch=cv.height;ctx.clearRect(0,0,cw,ch);ctx.save();ctx.beginPath();ctx.arc(cw/2,ch/2,cw/2-2,0,7);ctx.clip();const [mx,my]=src.toMap(pos.x,pos.z);const scale=Math.max(cw/700,ch/700);ctx.translate(cw/2,ch/2);ctx.rotate(pos.yaw);ctx.translate(-mx*scale,-my*scale);ctx.drawImage(src.canvas,0,0,src.width,src.height,0,0,src.width*scale,src.height*scale);ctx.restore();ctx.fillStyle='#f6c84b';ctx.beginPath();ctx.moveTo(cw/2,ch/2-12);ctx.lineTo(cw/2-8,ch/2+9);ctx.lineTo(cw/2+8,ch/2+9);ctx.closePath();ctx.fill()}
 addEventListener('resize',()=>{camera&& (camera.aspect=innerWidth/innerHeight,camera.updateProjectionMatrix());renderer&&renderer.setSize(innerWidth,innerHeight)});
 requestAnimationFrame(tick);
 })();
