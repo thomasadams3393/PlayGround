@@ -44,7 +44,16 @@ function resetRun(){pos={x:-1632,z:-1322,y:0,yaw:0};speed=0;car.position.set(pos
 $('#start').onclick=()=>{$('#title').classList.add('hidden');$('#hud').classList.remove('hidden');resetRun();state='playing';last=performance.now()};$('#resume').onclick=()=>{$('#pause').classList.add('hidden');state='playing';last=performance.now()};$('#restart').onclick=()=>{resetRun();$('#pause').classList.add('hidden');state='playing'};
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape'&&state==='playing')pause();if(e.code==='Escape'&&state==='paused')resume()});addEventListener('keyup',e=>{keys[e.code]=false});addEventListener('blur',()=>{Object.keys(input).forEach(k=>input[k]=false)});document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause()});
 function pause(){state='paused';$('#pause').classList.remove('hidden')}function resume(){state='playing';$('#pause').classList.add('hidden')}
-for(const b of document.querySelectorAll('[data-key]')){const k=b.dataset.key;const on=e=>{e.prevent.preventDefault?e.preventDefault():e.preventDefault();input[k]=true;b.setPointerCapture?.(e.pointerId)};const off=e=>{input[k]=false};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off)}
+for(const b of document.querySelectorAll('[data-key]')){
+  const k=b.dataset.key;
+  const on=e=>{if(e.cancelable)e.preventDefault();input[k]=true;try{b.setPointerCapture?.(e.pointerId)}catch(_){}};
+  const off=()=>{input[k]=false};
+  b.addEventListener('pointerdown',on);
+  b.addEventListener('pointerup',off);
+  b.addEventListener('pointercancel',off);
+  b.addEventListener('lostpointercapture',off);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+}
 // Camera drag on the canvas only
 let drag=null;renderer?.domElement.addEventListener('pointerdown',e=>{if(state!== 'playing')return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId)});renderer?.domElement.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id){orbitYaw-=(e.clientX-drag.x)*.006;cameraPitch=Math.max(.18,Math.min(.85,cameraPitch-(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY}});renderer?.domElement.addEventListener('pointerup',()=>drag=null);
 // gamepad
