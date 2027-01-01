@@ -326,4 +326,5 @@
   };
 
   SBF.drivers = D;
+  SBF.characters = D;
 })();
