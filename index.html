@@ -57,7 +57,7 @@ function update(dt){
  if(Math.abs(speed)>1){const steer=(left?-1:0)+(right?1:0);pos.yaw+=steer*Math.sign(speed)*dt*(.55+Math.min(Math.abs(speed)/70,.55));}
  const dx=Math.sin(pos.yaw)*speed*dt,dz=Math.cos(pos.y)*0 + Math.cos(pos.yaw)*speed*dt;pos.x+=dx;pos.z+=dz;
  const meta=map.meta,margin=22;pos.x=Math.max(meta.minX+margin,Math.min(meta.maxX-margin,pos.x));pos.z=Math.max(meta.minZ+margin,Math.min(meta.maxZ-margin,pos.z));
- if(nav&&nav.heightAt){const h=nav.heightAt(pos.x,pos.z);if(Number.isFinite(h))pos.y=h} else pos.y=0;car.position.set(pos.x,pos.y,pos.z);car.rotation.y=pos.yaw;
+ if(nav&&nav.heightSample){const hs=nav.heightSample(pos.x,pos.z,pos.y);if(hs){if(hs.seg)pos.y=hs.y;else if(hs.falling)pos.y=Math.max(0,pos.y-14*dt)}}else pos.y=0;car.position.set(pos.x,pos.y,pos.z);car.rotation.y=pos.yaw;
  for(const w of wheels){w.pivot.rotation.z-=speed*dt/(w.mesh?.geometry?.parameters?.radius||.5)}
  placeCamera();
  $('#speed').innerHTML=Math.round(Math.abs(speed)*2.24)+' <small>MPH</small>';if(nav&&nav.locationName)$('#location').textContent=nav.locationName(pos.x,pos.z);drawMini()

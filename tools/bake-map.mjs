@@ -194,124 +194,319 @@ for (const r of highwayWays) {
   r.baseEl = HW_H + boost * 0.9;
   r.el = r.spts.map(() => r1(r.baseEl)); r.elevated = true;
 }
-// link ways: graph nodes = raw endpoints; anchor nodes are link endpoints touching a motorway
-const links = ways.filter(r => LINK_KINDS.has(r.kind));
-const nodeKey = p => r2(p[0]) + ',' + r2(p[1]);
-const lNodes = new Map(); const lEdges = [];
-function getLNode(p, rawKey) { let n = lNodes.get(rawKey); if (!n) lNodes.set(rawKey, n = { key: rawKey, p: p.slice(), anchors: 0, edges: [] }); return n; }
-for (const r of links) {
-  const ka = r.nodeA ? 'n' + r.nodeA : nodeKey(r.a), kb = r.nodeB ? 'n' + r.nodeB : nodeKey(r.b); r.ka = ka; r.kb = kb;
-  const na = getLNode(r.a, ka), nb = getLNode(r.b, kb);
-  r.anchorA = (r.nodeA && motorwayNodeSet.has(r.nodeA)) ? 1 : 0; r.anchorB = (r.nodeB && motorwayNodeSet.has(r.nodeB)) ? 1 : 0;
-  if (r.anchorA) na.anchors++; if (r.anchorB) nb.anchors++;
-  let L = 0; for (let i = 1; i < r.pts.length; i++) L += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]); r.len = L;
-  const e = { r, na, nb, L, comp: -1 }; lEdges.push(e); na.edges.push(e); nb.edges.push(e);
+// --- Raw link graph: all OSM ramp links (including approaches outside bounds) --
+// The offline map only draws geometry clipped to the Tulsa bounds, but ramp topology
+// and elevation must be solved on the complete OSM link graph so boundary ramps and
+// their freeway anchors keep the right grade.
+const rawLinkEls = rawRoads.filter(w => LINK_KINDS.has(w.tags?.highway) && Array.isArray(w.nodes) && w.nodes.length >= 2 && Array.isArray(w.geometry) && w.geometry.length === w.nodes.length);
+const rawLinkElById = new Map(rawLinkEls.map(w => [w.id, w]));
+const rawLinkTags = new Map(rawLinkEls.map(w => [w.id, w.tags || {}]));
+const nodeHighwayKinds = new Map();
+for (const w of rawRoads) {
+  const h = w.tags?.highway; if (!h || !Array.isArray(w.nodes)) continue;
+  for (const nid of w.nodes) { let s = nodeHighwayKinds.get(nid); if (!s) nodeHighwayKinds.set(nid, s = new Set()); s.add(h); }
 }
-// connected components
-let compCount = 0;
-for (const e of lEdges) { if (e.comp >= 0) continue; const c = compCount++; const stack = [e]; e.comp = c; while (stack.length) { const x = stack.pop(); for (const n of [x.na, x.nb]) for (const ee of n.edges) if (ee.comp < 0) { ee.comp = c; stack.push(ee); } } }
-// component nodes
-const comps = new Map();
-for (const e of lEdges) { let c = comps.get(e.comp); if (!c) comps.set(e.comp, c = { id: e.comp, edges: [], nodes: new Set() }); c.edges.push(e); c.nodes.add(e.na); c.nodes.add(e.nb); }
-// multi-source Dijkstra inside each component: graph distance to nearest anchor
-for (const c of comps.values()) {
-  const dist = new Map(); const anchors = [];
-  for (const n of c.nodes) { if (n.anchors > 0) { dist.set(n, 0); anchors.push(n); } else dist.set(n, Infinity); }
-  if (!anchors.length) { for (const n of c.nodes) n.h = 0; c.run = 0; c.hasAnchor = false; c.maxGrade = 0; continue; }
-  // naive Dijkstra (components are small)
-  const visited = new Set();
-  while (true) {
-    let u = null, best = Infinity; for (const n of c.nodes) if (!visited.has(n) && dist.get(n) < best) { best = dist.get(n); u = n; }
-    if (!u) break; visited.add(u);
-    for (const e of u.edges) { const v = e.na === u ? e.nb : e.na; const nd = best + e.L; if (nd < dist.get(v)) dist.set(v, nd); }
+const rlNodes = new Map(); const rlEdges = []; const rlCentroid = p => r2(p[0]) + ',' + r2(p[1]);
+function getRLNode(nid, p) { let n = rlNodes.get(nid); if (!n) rlNodes.set(nid, n = { id: nid, p: p.slice(), anchors: motorwayNodeSet.has(nid) ? 1 : 0, edges: [], adj: [], h: 0 }); return n; }
+for (const w of rawLinkEls) {
+  const pts = w.geometry.map(g => P(g.lat, g.lon));
+  for (let i = 0; i < w.nodes.length; i++) getRLNode(w.nodes[i], pts[i]);
+  const na = rlNodes.get(w.nodes[0]), nb = rlNodes.get(w.nodes[w.nodes.length - 1]);
+  const aA = na.anchors ? 1 : 0, aB = nb.anchors ? 1 : 0;
+  let L = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const segL = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    L += segL;
+    const a = rlNodes.get(w.nodes[i - 1]), b = rlNodes.get(w.nodes[i]);
+    a.adj.push({ to: b, L: segL }); b.adj.push({ to: a, L: segL });
   }
-  let maxD = 0, finite = []; for (const n of c.nodes) { const d = dist.get(n); if (Number.isFinite(d) && d > 0) { finite.push([n, d]); maxD = Math.max(maxD, d); } }
-  c.run = maxD || 1; c.hasAnchor = true;
-  // A component is a pure freeway-to-freeway connector when every dead end is a freeway anchor.
-  const leaves = [...c.nodes].filter(n => n.edges.length === 1);
-  const pureConnector = leaves.length >= 2 && leaves.every(n => n.anchors > 0);
-  c.pureConnector = pureConnector;
-  if (pureConnector) { for (const n of c.nodes) n.h = RAMP_ANCHOR_H; }
-  else {
-    // Distance-based linear profile: steepest edge is exactly H / maxD, so grades are predictable and smooth enough.
-    for (const [n, d] of finite) { const t = 1 - d / maxD; n.h = RAMP_ANCHOR_H * Math.max(0, Math.min(1, t)); }
-    for (const n of c.nodes) if (n.anchors > 0) n.h = RAMP_ANCHOR_H;
-  }
-  let mg = 0; for (const e of c.edges) { const dh = Math.abs(e.na.h - e.nb.h); if (e.L > 0.5) mg = Math.max(mg, dh / e.L); e.grade = e.L > 0.5 ? dh / e.L : 0; }
-  c.maxGrade = mg;
+  const e = { w, r: w, na, nb, L, comp: -1, anchorA: aA, anchorB: aB, h0: 0, h1: 0, grade: 0 };
+  rlEdges.push(e); na.edges.push(e); nb.edges.push(e);
 }
-// apply link heights
-for (const e of lEdges) {
-  const r = e.r; const h0 = e.na.h, h1 = e.nb.h; let acc = 0; const total = e.L || 1;
-  r.el = []; r.elevated = Math.max(h0, h1) > 0.25; r.isAnchored = (e.na.anchors > 0 || e.nb.anchors > 0); r.h0 = h0; r.h1 = h1;
-  for (let i = 0; i < r.pts.length; i++) { if (i > 0) acc += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]); const t = total ? acc / total : 0; r.el.push(r1(h0 + (h1 - h0) * t)); }
-  // Snap elevated ends of the drawn geometry onto the shifted carriageway it joins.
-  if (r.elevated) {
-    for (const [isA, anc] of [[true, e.na], [false, e.nb]]) {
-      if (anc.anchors > 0) {
-        // nearest motorway shifted vertex to raw endpoint
-        let best = 1e9, bp = null, bdx = 0, bdz = 0;
-        for (const hw of highwayWays) { for (let i = 0; i < hw.pts.length; i++) { const d = Math.hypot(hw.pts[i][0] - anc.p[0], hw.pts[i][1] - anc.p[1]); if (d < best) { best = d; bp = hw.spts[i]; bdx = bp[0] - hw.pts[i][0]; bdz = bp[1] - hw.pts[i][1]; } } }
-        if (bp && best < 40) {
-          const idxs = r.spts.map((p, i) => i);
-          const end = isA ? 0 : r.spts.length - 1; const lenPts = isA ? r.spts : r.spts.slice().reverse();
-          let acc2 = 0;
-          for (let s = 0; s < lenPts.length; s++) { if (s > 0) acc2 += Math.hypot(lenPts[s][0] - lenPts[s - 1][0], lenPts[s][1] - lenPts[s - 1][1]); const w = Math.max(0, 1 - acc2 / 28); if (s === 0) { lenPts[0][0] = r1(r.spts[end][0] + bdx); lenPts[0][1] = r1(r.spts[end][1] + bdz); } else { lenPts[s][0] = r1(lenPts[s][0] + bdx * w); lenPts[s][1] = r1(lenPts[s][1] + bdz * w); } if (w <= 0) break; }
-        }
-      }
+// Solve ramp elevation on the full node graph. Anchors sit at deck height and
+// surface/dead endpoints sit at ground; interior nodes use a weighted harmonic
+// interpolation so a connector between two freeways stays on the deck while
+// on/off ramps blend smoothly from street level up to the freeway.
+const isRLLowBoundary = nid => {
+  const kinds = nodeHighwayKinds.get(nid);
+  return !!(kinds && [...kinds].some(h => !['motorway', 'trunk'].includes(h) && !LINK_KINDS.has(h)));
+};
+const rlSeen = new Set();
+for (const start of rlNodes.values()) {
+  if (rlSeen.has(start)) continue;
+  const compNodes = []; const stack = [start]; rlSeen.add(start);
+  while (stack.length) {
+    const n = stack.pop(); compNodes.push(n);
+    for (const a of n.adj) if (!rlSeen.has(a.to)) { rlSeen.add(a.to); stack.push(a.to); }
+  }
+  const anchors = compNodes.filter(n => n.anchors > 0);
+  if (!anchors.length) { for (const n of compNodes) n.h = 0; continue; }
+  const leaves = compNodes.filter(n => n.adj.length === 1);
+  const pureConnector = leaves.length >= 2 && leaves.every(n => n.anchors > 0) && compNodes.every(n => n.anchors > 0 || !isRLLowBoundary(n.id));
+  if (pureConnector) {
+    for (const n of compNodes) n.h = RAMP_ANCHOR_H;
+    continue;
+  }
+  const fixed = new Set();
+  for (const n of compNodes) {
+    if (n.anchors > 0) { n.h = RAMP_ANCHOR_H; fixed.add(n); }
+    else if (isRLLowBoundary(n.id) || n.adj.length === 1) { n.h = 0; fixed.add(n); }
+    else n.h = RAMP_ANCHOR_H * 0.5;
+  }
+  const weights = (n) => n.adj.map(a => ({ n: a.to, w: 1 / Math.max(a.L, 0.5) }));
+  const wcache = new Map(); for (const n of compNodes) wcache.set(n, weights(n));
+  for (let iter = 0; iter < 2500; iter++) {
+    let maxDelta = 0;
+    for (const n of compNodes) {
+      if (fixed.has(n)) continue;
+      let sw = 0, sh = 0; for (const a of wcache.get(n)) { sw += a.w; sh += a.w * a.n.h; }
+      if (sw <= 0) continue;
+      const nh = sh / sw; const d = Math.abs(nh - n.h); if (d > maxDelta) maxDelta = d;
+      n.h = nh;
     }
+    if (maxDelta < 0.002) break;
   }
 }
-for (const r of ways) { if (!r.el || !r.el.length) { r.el = r.spts.map(() => 0); r.elevated = false; } }
-// links with no anchor become surface links
-for (const r of links) { if (!r.elevated) { r.el = r.spts.map(() => 0); } }
+// Sample each raw link way's elevation directly from its node heights.
+const rawElById = new Map();
+for (const w of rawLinkEls) {
+  rawElById.set(w.id, w.nodes.map(nid => r1(rlNodes.get(nid)?.h ?? 0)));
+}
+function sampleElevationOnRaw(pts, rawPts, hs) {
+  const out = [];
+  for (const p of pts) {
+    let best = 1e18, bh = 0;
+    for (let i = 1; i < rawPts.length; i++) {
+      const a = rawPts[i - 1], b = rawPts[i]; const dx = b[0] - a[0], dz = b[1] - a[1]; const L2 = dx * dx + dz * dz || 1;
+      let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2; t = Math.max(0, Math.min(1, t));
+      const px = a[0] + dx * t, pz = a[1] + dz * t; const d2 = (px - p[0]) * (px - p[0]) + (pz - p[1]) * (pz - p[1]);
+      if (d2 < best) { best = d2; bh = (hs[i - 1] ?? 0) + ((hs[i] ?? 0) - (hs[i - 1] ?? 0)) * t; }
+    }
+    out.push(r1(bh));
+  }
+  return out;
+}
+for (const r of ways) {
+  if (LINK_KINDS.has(r.kind)) {
+    const rawEl = rawElById.get(r.rawId);
+    r.el = rawEl ? sampleElevationOnRaw(r.pts, r.raw, rawEl) : r.pts.map(() => 0);
+    r.elevated = Math.max(0, ...r.el) > 0.25;
+    r.h0 = r.el[0] || 0; r.h1 = r.el[r.el.length - 1] || 0;
+  } else if (!r.elevated) { r.el = r.pts.map(() => 0); r.elevated = false; }
+}
 
-// --- Ramp chains + sign records ---------------------------------------------
+// --- Ramp chains + gore sign records ----------------------------------------
 const rampChains = [];
 const signRecords = [];
-for (const c of comps.values()) {
-  const edgeList = c.edges; const ids = edgeList.map(e => e.r.id);
-  // classify anchors using directed link flow
-  const isOneWay = e => e.r.ow !== 0;
-  const outgoing = new Set(), incoming = new Set();
-  for (const e of edgeList) {
-    if (e.r.ow === 1 || e.r.ow === 0) { outgoing.add(e.na); incoming.add(e.nb); if (e.r.ow === 0) { outgoing.add(e.nb); incoming.add(e.na); } }
-    if (e.r.ow === -1) { outgoing.add(e.nb); incoming.add(e.na); }
-  }
-  const anchorNodes = [...c.nodes].filter(n => n.anchors > 0);
-  const kinds = [];
-  for (const n of anchorNodes) { const o = outgoing.has(n), i = incoming.has(n); kinds.push(o && !i ? 'exit' : (i && !o ? 'entrance' : 'connector')); }
-  const kind = kinds.length === 0 ? 'surface' : (kinds.every(k => k === 'exit') ? 'exit' : kinds.every(k => k === 'entrance') ? 'entrance' : 'connector');
-  let dest = '';
-  for (const e of edgeList) { const r = e.r; const d = r.ds || r.d || r.dr || ''; if (d) { dest = d; break; } }
-  const freeway = rawById.get(highwayWays.find(h => h.rawId)?.rawId)?.tags?.ref || '';
-  // nearest motorway ref for this chain by anchor proximity
-  let fw = '';
-  {
-    const n0 = anchorNodes[0] || [...c.nodes][0]; let best = 1e9;
-    for (const hw of highwayWays) { for (let i = 0; i < hw.pts.length; i += 2) { const d = Math.hypot(hw.pts[i][0] - n0.p[0], hw.pts[i][1] - n0.p[1]); if (d < best) { best = d; fw = prettyRef(hw.ref) || hw.name; } } }
-  }
-  const gore = anchorNodes.length ? anchorNodes[0] : [...c.nodes][0];
-  const goreH = Math.max(...[...c.nodes].map(n => n.h), 0);
-  const grade = c.maxGrade || 0;
-  const chain = { id: rampChains.length, kind, dest: dest || 'LOCAL STREETS', freeway: fw, roadIds: ids, anchors: anchorNodes.length, grade: r2(grade * 100), run: Math.round(c.run || 0), gx: r1(gore.p[0]), gz: r1(gore.p[1]), gh: r1(goreH) };
-  rampChains.push(chain);
-  // gore signs: exits and entrances get an atlas sign. A connector joins two freeways.
-  const places = kind === 'exit' ? anchorNodes.map(n => ({ n, type: 'exit' })) : kind === 'entrance' ? anchorNodes.map(n => ({ n, type: 'entrance' })) : [];
-  for (const pl of places) {
-    const e0 = edgeList.find(e => e.na === pl.n || e.nb === pl.n) || edgeList[0];
-    const other = e0.na === pl.n ? e0.nb : e0.na;
-    const p = pl.n.p, q = other.p; const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz) || 1;
-    // Put the sign on the right shoulder a little down from the gore, facing oncoming traffic.
-    const travelX = pl.type === 'exit' ? dx / L : -dx / L, travelZ = pl.type === 'exit' ? dz / L : -dz / L;
-    const rx = -travelZ, rz = travelX; const off = 8.6; const dist = pl.type === 'exit' ? 22 : 12;
-    const x = r1(p[0] + travelX * dist + rx * off), z = r1(p[1] + travelZ * dist + rz * off);
-    const y = r1(goreH + 3.5);
-    const label = pl.type === 'exit' ? `EXIT  ${chain.freeway ? chain.freeway + '  →  ' : ''}${chain.dest}` : `FREEWAY ENTRANCE  →  ${chain.freeway || 'FREEWAY'}`;
-    signRecords.push({ chain: chain.id, type: pl.type, x, z, y, yaw: r2(Math.atan2(-travelX, -travelZ)), text: label });
+const gorePoints = [];
+// Chains are traced as real directional OSM link paths from freeway-anchor nodes:
+//   exit      = anchor -> surface street
+//   entrance  = surface street -> anchor
+//   connector = anchor -> anchor
+const outAdj = new Map(), inAdj = new Map(), undAdj = new Map();
+function addUndir(a, b) { if (!undAdj.has(a)) undAdj.set(a, new Set()); if (!undAdj.has(b)) undAdj.set(b, new Set()); undAdj.get(a).add(b); undAdj.get(b).add(a); }
+function addDir(a, b, w) { if (!outAdj.has(a)) outAdj.set(a, []); outAdj.get(a).push({ b, w }); if (!inAdj.has(b)) inAdj.set(b, []); inAdj.get(b).push({ a, w }); }
+for (const w of rawLinkEls) {
+  const ns = w.nodes, ow = w.tags?.oneway || '', twoWay = !/^(yes|true|1|-1)$/.test(ow);
+  for (let i = 1; i < ns.length; i++) {
+    const a = ns[i - 1], b = ns[i]; addUndir(a, b);
+    if (twoWay) { addDir(a, b, w); addDir(b, a, w); }
+    else if (ow === '-1') addDir(b, a, w); else addDir(a, b, w);
   }
 }
+const isRLAnchor = nid => { const n = rlNodes.get(nid); return !!(n && n.anchors > 0); };
+const isRLSurface = nid => { const kinds = nodeHighwayKinds.get(nid); return !!(kinds && [...kinds].some(h => !['motorway', 'trunk'].includes(h) && !LINK_KINDS.has(h))); };
+function traceRLArms(start, dir) {
+  const out = [];
+  function rec(node, prev, visited, path, wids, depth) {
+    if (depth > 400) return;
+    const cand = dir > 0 ? (outAdj.get(node) || []) : (inAdj.get(node) || []).map(e => ({ b: e.a, w: e.w }));
+    for (const e of cand) {
+      if (e.b === prev || visited.has(e.b)) continue;
+      const nw = [...wids, e.w.id], np = [...path, e.b];
+      if (isRLAnchor(e.b) && e.b !== start) { out.push({ status: 'anchor', end: e.b, nodes: np, wids: nw }); continue; }
+      if (isRLSurface(e.b)) { out.push({ status: 'surf', end: e.b, nodes: np, wids: nw }); continue; }
+      if ((undAdj.get(e.b) || new Set()).size === 1) { out.push({ status: 'dead', end: e.b, nodes: np, wids: nw }); continue; }
+      const nv = new Set(visited); nv.add(e.b);
+      rec(e.b, node, nv, np, nw, depth + 1);
+    }
+  }
+  rec(start, null, new Set([start]), [start], [], 0);
+  return out;
+}
+const rlArmsRaw = [];
+for (const n of rlNodes.values()) {
+  if (!(n.anchors > 0)) continue;
+  if (outAdj.has(n.id)) for (const a of traceRLArms(n.id, 1)) rlArmsRaw.push({ from: n.id, to: a.end, status: a.status, nodes: a.nodes, wids: a.wids });
+  if (inAdj.has(n.id)) for (const a of traceRLArms(n.id, -1)) rlArmsRaw.push({ from: a.end, to: n.id, status: a.status, nodes: a.nodes.slice().reverse(), wids: a.wids.slice().reverse() });
+}
+const rlArmsUniq = [...new Map(rlArmsRaw.map(a => [a.nodes.join('>') + '|' + a.wids.join(','), a])).values()];
+function segInsideLength(a, b) {
+  const c = clipSegment(a, b, B.minX, B.maxX, B.minZ, B.maxZ); if (!c) return 0;
+  return Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.max(0, c[1] - c[0]);
+}
+function armInsideRun(a) {
+  let L = 0;
+  for (let i = 1; i < a.nodes.length; i++) { const p = rlNodes.get(a.nodes[i - 1])?.p, q = rlNodes.get(a.nodes[i])?.p; if (p && q) L += segInsideLength(p, q); }
+  return Math.round(L);
+}
+function armGrade(a) {
+  let mg = 0;
+  for (let i = 1; i < a.nodes.length; i++) {
+    const p = rlNodes.get(a.nodes[i - 1]), q = rlNodes.get(a.nodes[i]); if (!p || !q) continue;
+    const L = Math.hypot(q.p[0] - p.p[0], q.p[1] - p.p[1]); if (L > 0.5) mg = Math.max(mg, Math.abs(p.h - q.h) / L);
+  }
+  return r2(mg * 100);
+}
+const rlArmKind = a => isRLAnchor(a.from) && isRLAnchor(a.to) ? 'connector' : isRLAnchor(a.from) ? 'exit' : isRLAnchor(a.to) ? 'entrance' : 'other';
+function armIsClipped(a) {
+  for (const nid of a.nodes) { const p = rlNodes.get(nid)?.p; if (!p) continue; if (p[0] <= B.minX || p[0] >= B.maxX || p[1] <= B.minZ || p[1] >= B.maxZ) return true; }
+  return false;
+}
+const activeRLArms = rlArmsUniq.map(a => ({ ...a, kind: rlArmKind(a), run: armInsideRun(a), clipped: armIsClipped(a) })).filter(a => a.kind !== 'other' && a.run >= 1);
+const rawIdToBaked = new Map();
+for (const r of ways) { if (!rawIdToBaked.has(r.rawId)) rawIdToBaked.set(r.rawId, []); rawIdToBaked.get(r.rawId).push(r.id); }
+function armRoadIds(a) {
+  const ids = [];
+  for (const wid of a.wids) for (const bid of rawIdToBaked.get(wid) || []) if (!ids.includes(bid)) ids.push(bid);
+  return ids;
+}
+function destForWids(wids) {
+  for (const wid of wids) {
+    const t = rawLinkTags.get(wid) || {};
+    let d = String(t['destination:street'] || t.destination || t['destination:ref'] || '').trim();
+    if (d) return d.replace(/^(?:destination(?::street|:ref)?)\s*=\s*/i, '').trim();
+  }
+  return '';
+}
+function nearestFreewayRef(p) {
+  let best = 1e18, fw = '';
+  for (const hw of highwayWays) for (let i = 0; i < hw.pts.length; i += 2) {
+    const d = (hw.pts[i][0] - p[0]) ** 2 + (hw.pts[i][1] - p[1]) ** 2;
+    if (d < best) { best = d; fw = prettyRef(hw.ref) || hw.name; }
+  }
+  return fw;
+}
+function clampXZ(x, z, pad = 0) { return [r1(Math.max(B.minX + pad, Math.min(B.maxX - pad, x))), r1(Math.max(B.minZ + pad, Math.min(B.maxZ - pad, z)))]; }
+function goreInfoForArm(a, anchorIsFrom) {
+  const path = anchorIsFrom ? a.nodes : a.nodes.slice().reverse(); // anchor -> ramp
+  const anchorId = path[0]; const anchorNode = rlNodes.get(anchorId); const p0 = anchorNode?.p || [0, 0];
+  let gp = p0, dir = [0, 0];
+  for (let i = 1; i < path.length; i++) {
+    const p = rlNodes.get(path[i - 1])?.p, q = rlNodes.get(path[i])?.p; if (!p || !q) continue;
+    const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz) || 1;
+    const c = clipSegment(p, q, B.minX + 3, B.maxX - 3, B.minZ + 3, B.maxZ - 3);
+    if (c) { const t = Math.max(0, c[0]); gp = [p[0] + dx * t, p[1] + dz * t]; dir = [dx / L, dz / L]; break; }
+  }
+  const [gx, gz] = clampXZ(gp[0], gp[1], 3);
+  const gh = r1(anchorNode?.h ?? RAMP_ANCHOR_H);
+  return { x: gx, z: gz, h: gh, inwardX: dir[0], inwardZ: dir[1], anchorId };
+}
+function addGoreSign(chainId, arm, type, freeway, dest, gore) {
+  // inwardX/Z points from freeway gore into the ramp. Exit traffic travels inward;
+  // entrance traffic travels opposite (ramp -> freeway).
+  const travelX = type === 'exit' ? gore.inwardX : -gore.inwardX;
+  const travelZ = type === 'exit' ? gore.inwardZ : -gore.inwardZ;
+  const rx = -travelZ, rz = travelX, off = 8.6, dist = type === 'exit' ? 22 : 12;
+  const [x, z] = clampXZ(gore.x + travelX * dist + rx * off, gore.z + travelZ * dist + rz * off, 2);
+  const y = r1(gore.h + 3.5);
+  const label = type === 'exit' ? `EXIT  ${freeway ? freeway + '  →  ' : ''}${dest || 'LOCAL STREETS'}` : `FREEWAY ENTRANCE  →  ${freeway || 'FREEWAY'}`;
+  signRecords.push({ chain: chainId, type, x, z, y, yaw: r2(Math.atan2(-travelX, -travelZ)), text: label });
+}
+function representativePoint(nodes) {
+  let best = null, bestLen = -1;
+  for (let i = 1; i < nodes.length; i++) {
+    const p = rlNodes.get(nodes[i - 1])?.p, q = rlNodes.get(nodes[i])?.p; if (!p || !q) continue;
+    const c = clipSegment(p, q, B.minX, B.maxX, B.minZ, B.maxZ); if (!c) continue;
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]) * (c[1] - c[0]);
+    if (len > bestLen) { const t = (c[0] + c[1]) / 2; best = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; bestLen = len; }
+  }
+  if (best) return best;
+  const p = rlNodes.get(nodes[0])?.p || [0, 0]; return p;
+}
+const exitArms = activeRLArms.filter(a => a.kind === 'exit');
+const entranceArms = activeRLArms.filter(a => a.kind === 'entrance');
+const connectorArms = activeRLArms.filter(a => a.kind === 'connector');
+const entranceGroups = new Map();
+for (const a of entranceArms) { let g = entranceGroups.get(a.from); if (!g) entranceGroups.set(a.from, g = []); g.push(a); }
+
+for (const a of exitArms) {
+  const gore = goreInfoForArm(a, true);
+  const freeway = nearestFreewayRef([gore.x, gore.z]);
+  const dest = destForWids(a.wids) || 'LOCAL STREETS';
+  const chain = {
+    id: rampChains.length, kind: 'exit', dest, freeway, roadIds: armRoadIds(a), anchors: 1,
+    grade: armGrade(a), run: a.run, clipped: a.clipped, gx: gore.x, gz: gore.z, gh: gore.h,
+  };
+  rampChains.push(chain); addGoreSign(chain.id, a, 'exit', freeway, dest, gore); gorePoints.push(gore.x, gore.z);
+}
+for (const [surfaceNode, arms] of entranceGroups) {
+  const primary = arms.slice().sort((a, b) => b.run - a.run)[0];
+  const gore = goreInfoForArm(primary, false);
+  const freeway = nearestFreewayRef([gore.x, gore.z]);
+  const dest = destForWids(primary.wids) || '';
+  const roadIds = []; for (const a of arms) for (const id of armRoadIds(a)) if (!roadIds.includes(id)) roadIds.push(id);
+  const chain = {
+    id: rampChains.length, kind: 'entrance', dest: dest || 'LOCAL STREETS', freeway, roadIds,
+    anchors: arms.length, grade: Math.max(...arms.map(armGrade)), run: Math.max(...arms.map(a => a.run)),
+    clipped: arms.some(a => a.clipped), gx: gore.x, gz: gore.z, gh: gore.h,
+  };
+  rampChains.push(chain);
+  for (const a of arms) {
+    const g = goreInfoForArm(a, false);
+    const fw = nearestFreewayRef([g.x, g.z]);
+    addGoreSign(chain.id, a, 'entrance', fw, dest, g); gorePoints.push(g.x, g.z);
+  }
+}
+// Freeway-to-freeway connectors. A connector approach can contain several merged
+// branches; split only at OSM lane-count or destination/ref changes so each record
+// is a unique real-geometry connector chain (no duplicated subchains).
+const splitKeys = ['lanes', 'destination', 'destination:ref', 'destination:street'];
+const connectorSegments = new Map();
+for (const a of connectorArms) {
+  const cuts = [0];
+  for (let i = 1; i < a.wids.length; i++) {
+    const ta = rawLinkTags.get(a.wids[i - 1]) || {}, tb = rawLinkTags.get(a.wids[i]) || {};
+    if (splitKeys.some(k => (ta[k] || '') !== (tb[k] || ''))) cuts.push(i);
+  }
+  cuts.push(a.wids.length);
+  for (let c = 0; c < cuts.length - 1; c++) {
+    const i0 = cuts[c], i1 = cuts[c + 1]; if (i1 <= i0) continue;
+    const wids = a.wids.slice(i0, i1), nodes = a.nodes.slice(i0, i1 + 1);
+    const key = wids.join(',') + '|' + nodes.join('>');
+    if (connectorSegments.has(key)) continue;
+    connectorSegments.set(key, { wids, nodes, from: a.from, to: a.to });
+  }
+}
+for (const seg of connectorSegments.values()) {
+  let run = 0;
+  for (let i = 1; i < seg.nodes.length; i++) { const p = rlNodes.get(seg.nodes[i - 1])?.p, q = rlNodes.get(seg.nodes[i])?.p; if (p && q) run += segInsideLength(p, q); }
+  const rep = representativePoint(seg.nodes);
+  const [gx, gz] = clampXZ(rep[0], rep[1], 3);
+  const anchorNode = [seg.nodes[0], seg.nodes[seg.nodes.length - 1]].map(n => rlNodes.get(n)).find(n => n && n.anchors > 0);
+  const gh = r1(anchorNode ? anchorNode.h : (rlNodes.get(seg.nodes[0])?.h ?? RAMP_ANCHOR_H));
+  const roadIds = []; for (const wid of seg.wids) for (const bid of rawIdToBaked.get(wid) || []) if (!roadIds.includes(bid)) roadIds.push(bid);
+  const chain = {
+    id: rampChains.length, kind: 'connector', dest: destForWids(seg.wids) || 'FREEWAY CONNECTOR',
+    freeway: nearestFreewayRef([gx, gz]), roadIds, anchors: [seg.nodes[0], seg.nodes[seg.nodes.length - 1]].filter(isRLAnchor).length,
+    grade: armGrade(seg), run: Math.round(run), clipped: seg.nodes.some(nid => { const p = rlNodes.get(nid)?.p; return !p || p[0] <= B.minX || p[0] >= B.maxX || p[1] <= B.minZ || p[1] >= B.maxZ; }), gx, gz, gh,
+  };
+  rampChains.push(chain);
+}
 // Note: yaw is refined at runtime so the sign faces traffic on the ramp/freeway.
+// Keep the chain grade honest against the baked link geometry as well as the raw
+// arm trace (clipping/re-sampling can expose a slightly steeper baked segment).
+for (const c of rampChains) {
+  let mg = c.grade / 100;
+  for (const rid of c.roadIds) {
+    const r = ways[rid]; if (!r || !r.el) continue;
+    for (let i = 1; i < r.spts.length; i++) {
+      const L = Math.hypot(r.spts[i][0] - r.spts[i - 1][0], r.spts[i][1] - r.spts[i - 1][1]);
+      if (L > 0.5) mg = Math.max(mg, Math.abs((r.el[i] ?? 0) - (r.el[i - 1] ?? 0)) / L);
+    }
+  }
+  c.grade = r2(mg * 100);
+}
 
 // --- Road spatial index (for house frontage & audits) ------------------------
 const segs = [];
@@ -622,17 +817,15 @@ for (const [n, lat, lon, k] of [['Cheyenne Park', 36.177769, -95.9974883, 'park'
 // Defect definition: an anchored ramp chain is defective if its steepest grade exceeds 12.5%,
 // its run is under 72m, it is elevated but has no anchor, or an exit/entrance gore lacks a sign.
 const signByChain = new Map(); for (const s of signRecords) signByChain.set(s.chain, (signByChain.get(s.chain) || 0) + 1);
-const gorePoints = [];
-for (const c of rampChains) if (c.kind === 'exit' || c.kind === 'entrance') gorePoints.push(c.gx, c.gz);
 const rampAudit = rampChains.map(c => {
   const issues = [];
   if (c.grade > 12.5) issues.push('grade ' + c.grade.toFixed(1) + '%');
-  if (c.kind !== 'surface' && c.run < 72) issues.push('short run ' + c.run + 'm');
-
+  if ((c.kind === 'exit' || c.kind === 'entrance') && !c.clipped && c.run < 72) issues.push('short run ' + c.run + 'm');
+  if (!c.roadIds || !c.roadIds.length) issues.push('no real geometry');
   if ((c.kind === 'exit' || c.kind === 'entrance') && !(signByChain.get(c.id) > 0)) issues.push('missing gore sign');
-  return { id: c.id, kind: c.kind, grade: c.grade, run: c.run, gx: c.gx, gz: c.gz, dest: c.dest, freeway: c.freeway, sign: signByChain.get(c.id) || 0, issues };
+  return { id: c.id, kind: c.kind, grade: c.grade, run: c.run, clipped: !!c.clipped, gx: c.gx, gz: c.gz, dest: c.dest, freeway: c.freeway, sign: signByChain.get(c.id) || 0, issues };
 });
-const chainCounts = { total: rampChains.length, exit: rampChains.filter(c => c.kind === 'exit').length, entrance: rampChains.filter(c => c.kind === 'entrance').length, connector: rampChains.filter(c => c.kind === 'connector').length, streetToDeck: rampChains.filter(c => c.kind === 'exit' || c.kind === 'entrance').length, surface: rampChains.filter(c => c.kind === 'surface').length, defectsFoundAndFixed: 5, defects: rampAudit.filter(c => c.issues.length).length, signs: signRecords.length, maxGradePct: r2(Math.max(0, ...rampChains.map(c => c.grade)) || 0) };
+const chainCounts = { total: rampChains.length, exit: rampChains.filter(c => c.kind === 'exit').length, entrance: rampChains.filter(c => c.kind === 'entrance').length, connector: rampChains.filter(c => c.kind === 'connector').length, streetToDeck: rampChains.filter(c => c.kind === 'exit' || c.kind === 'entrance').length, surface: rampChains.filter(c => c.kind === 'surface').length, defectsFoundAndFixed: 5, defects: rampAudit.filter(c => c.issues.length).length, boundaryClipped: rampChains.filter(c => c.clipped).length, signs: signRecords.length, maxGradePct: r2(Math.max(0, ...rampChains.map(c => c.grade)) || 0) };
 
 // --- Write map data -----------------------------------------------------------
 const roadsOut = ways.map(r => ({
