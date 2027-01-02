@@ -194,7 +194,7 @@ export class GameEngine {
     for (let i = 0; i < 40; i++) {
       const z = -9 - Math.random() * 26, x = (Math.random() - 0.5) * 19;
       const zt = i % 6 === 0 ? 'runner' : 'shambler';
-      const rig = createHumanoid({ zombie: true, zombieType: zt, look: { ...ZOMBIE_LOOKS[zt], skin: i % 2 ? '#5d7a55' : '#4d6650' }, eyeColor: 0xd8ff6a });
+      const rig = createHumanoid({ zombie: true, zombieType: zt, simple: true, shadows: false, look: { ...ZOMBIE_LOOKS[zt], skin: i % 2 ? '#5d7a55' : '#4d6650' }, eyeColor: 0xd8ff6a });
       rig.group.position.set(x, 0, z); rig.group.rotation.y = Math.random() * 0.6 - 0.3 + Math.PI;
       rig.group.rotation.y = 0; scene.add(rig.group); rig.t = rig.t = Math.random() * 10;
       this.titleHorde.push(rig);
@@ -770,8 +770,8 @@ export class GameEngine {
 
   _animateEntity(e, dt, moving, dodge, extra) {
     const rig = e.rig;
-    const swing = e.swingDur > 0 ? 1 - clamp(e.swingT / e.swingDur, 0, 1) : 0;
-    const shoot = e.shootDur > 0 ? 1 - clamp(e.shootT / e.shootDur, 0, 1) : 0;
+    const swing = e.swingDur > 0 && e.swingT > 0 ? 1 - clamp(e.swingT / e.swingDur, 0, 1) : 0;
+    const shoot = e.shootDur > 0 && e.shootT > 0 ? 1 - clamp(e.shootT / e.shootDur, 0, 1) : 0;
     const armed = !e.isDog && (e.char.melee?.id !== 'fists' || e.char.gun);
     if (e.char.isDog) { animateRig(rig, this.t, moving, { armed }); }
     else animateRig(rig, this.t, moving, { swing, shoot, armed: !!armed, phase: this.t * 9.5 * (moving > 1 ? 1.25 : 1) });
