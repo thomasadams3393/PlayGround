@@ -1146,9 +1146,53 @@ input[type='range'] { accent-color: var(--amber); }
   /* Very short landscape: tuck the prompt between the objective card and the minimap, clear of both. */
   .touch-on .prompt { top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(54vw + 40px); right: calc(106px + var(--sar)); transform: none; max-width: none; font-size: 7px; padding: 4px 6px; }
 }
-@media (max-height: 420px) and (min-width: 640px) {
-  /* Wide-but-short landscape: sit the party cards beside the stick so they clear the objective card. */
-  .touch-on .hud-left { left: calc(150px + var(--sal)); bottom: calc(8px + var(--sab)); max-height: 78vh; transform: scale(0.78); }
+@media (max-height: 360px) and (min-width: 560px) and (max-width: 639px) {
+  /* Short narrow landscape: fold the party into a compact 2-up grid under the objective card. */
+  .touch-on .hud-left { top: calc(78px + var(--sat)); bottom: auto; left: calc(8px + var(--sal)); width: 274px; max-height: none; overflow: visible; transform: none; }
+  .touch-on .hud-left .party-hud { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .touch-on .hud-left .pcard { min-width: 0; padding: 3px 5px; gap: 5px; box-shadow: 0 0 0 2px #05040c; }
+  .touch-on .hud-left .pcard .padge { width: 24px; height: 24px; font-size: 9px; box-shadow: 0 0 0 1px #7d7abc; }
+  .touch-on .hud-left .pcard .pname { font-size: 7px; line-height: 1.35; gap: 3px; }
+  .touch-on .hud-left .pcard .pname .ptag { font-size: 5px; padding: 1px 2px; border-width: 1px; }
+  .touch-on .hud-left .pcard .hearts { margin-top: 2px; gap: 1px; }
+  .touch-on .hud-left .pcard .heart { width: 8px; height: 8px; }
+  .touch-on .hud-left .pcard .pmeta { display: none; }
+  .touch-on .hud-left .pcard .stambox { height: 5px; margin-top: 2px; }
+}
+@media (orientation: portrait) and (max-width: 720px),
+       (max-height: 500px) and (min-width: 640px) {
+  /* Compact touch party cards: preserve name, hearts and stamina in tight layouts. */
+  .touch-on .hud-left { max-height: none; overflow: visible; transform: none; }
+  .touch-on .hud-left .party-hud { gap: 4px; }
+  .touch-on .hud-left .pcard { min-width: 0; padding: 3px 5px; gap: 5px; box-shadow: 0 0 0 2px #05040c; }
+  .touch-on .hud-left .pcard .padge { width: 24px; height: 24px; font-size: 9px; box-shadow: 0 0 0 1px #7d7abc; }
+  .touch-on .hud-left .pcard .pname { font-size: 7px; line-height: 1.35; gap: 3px; }
+  .touch-on .hud-left .pcard .pname .ptag { font-size: 5px; padding: 1px 2px; border-width: 1px; }
+  .touch-on .hud-left .pcard .hearts { margin-top: 2px; gap: 1px; }
+  .touch-on .hud-left .pcard .heart { width: 8px; height: 8px; }
+  .touch-on .hud-left .pcard .pmeta { display: none; }
+  .touch-on .hud-left .pcard .stambox { height: 5px; margin-top: 2px; }
+}
+@media (orientation: portrait) and (max-width: 720px) {
+  /* Portrait touch: keep the compact party stack above the controls and clear of the prompt. */
+  .touch-on .hud-left { left: calc(8px + var(--sal)); bottom: calc(160px + var(--sab)); width: 164px; }
+}
+@media (orientation: portrait) and (max-width: 720px) and (max-height: 540px) {
+  /* Very short portrait phones: tuck the party stack between the prompt and joystick, clear of USE. */
+  .touch-on .hud-left { bottom: calc(130px + var(--sab)); width: 152px; }
+}
+@media (max-height: 500px) and (min-width: 640px) {
+  /* Wide-but-short landscape: sit the compact party cards beside the stick so they clear objective and prompt. */
+  .touch-on .hud-left { left: calc(150px + var(--sal)); bottom: calc(8px + var(--sab)); width: 166px; }
+}
+@media (max-height: 430px) and (min-width: 640px) {
+  /* Short landscape: keep the supply row compact under a smaller map so it stays above the prompt and touch buttons. */
+  .touch-on .hud-right { gap: 4px; }
+  .touch-on .minimap-wrap { width: 86px; height: 86px; }
+  .touch-on .hud-supplies { flex-wrap: nowrap; max-width: none; gap: 3px; }
+  .touch-on .hud-supplies .sup { padding: 1px 3px; font-size: 11px; }
+  .touch-on .hud-supplies .sup .i { font-size: 11px; }
+  .touch-on .hud-supplies .sup b { font-size: 7px; }
 }
 
 .map-wrap, .supply-strip, .map-scroll { scrollbar-width: thin; scrollbar-color: #6c68ae #101430; }
