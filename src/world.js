@@ -205,34 +205,41 @@ function addTrees(world, opts = {}) {
   // corner trees inside bounds
   for (const [x, z] of [[-26, -23], [26, -23], [-26, 9], [26, 9], [-27, 16], [27, 16]]) pts.push([x + rand(rng, -1, 1), z + rand(rng, -1, 1)]);
   const snow = !!opts.snow;
-  // pines
-  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.32, 2.2, 6);
-  const coneGeo = new THREE.ConeGeometry(1.9, 4.6, 7);
-  const trunkMat = M('#4a3524', { rough: 0.95 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+  // Chunky voxel trees: cube trunks + stacked cube foliage slabs (Minecraft / Fortnite vibe).
+  const trunkGeo = new THREE.BoxGeometry(1, 1, 1);
+  const leafGeo = new THREE.BoxGeometry(1, 1, 1);
+  const trunkMat = M('#7a5232', { rough: 0.95 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, pts.length);
-  const leaves = new THREE.InstancedMesh(coneGeo, leafMat, pts.length);
-  const leaves2 = new THREE.InstancedMesh(coneGeo, leafMat, pts.length);
+  const leaves = new THREE.InstancedMesh(leafGeo, leafMat, pts.length * 3);
   const d = new THREE.Object3D(); const c = new THREE.Color();
-  const pineColors = snow ? ['#2f5140', '#3a5e4a', '#27463a'] : ['#2f5737', '#3a663f', '#2a4c34', '#426b3c'];
-  const autumn = ['#c9622a', '#d98b2b', '#b53d2b', '#e0b23a', '#a8452a'];
+  const pineColors = snow ? ['#3f8a68', '#4e9c78', '#357a5c', '#5aa985'] : ['#3e9b4c', '#4bb25a', '#338a45', '#58bf63'];
+  const autumn = ['#ff8a3d', '#ffb43a', '#f2543d', '#ffd24a', '#e86a33'];
+  let li = 0;
   pts.forEach(([x, z], i) => {
-    const s = rand(rng, 0.8, 1.55); const isMaple = opts.autumn ? rng() < 0.45 : rng() < 0.25;
-    d.position.set(x, 1.1 * s, z); d.scale.set(s, s, s); d.rotation.y = rng() * 6.28; d.updateMatrix(); trunks.setMatrixAt(i, d.matrix);
-    if (isMaple) {
-      d.position.set(x, 3.0 * s, z); d.scale.set(s * 0.75, s * 0.95, s * 0.75); d.updateMatrix(); leaves.setMatrixAt(i, d.matrix);
-      c.set(snow ? '#5a7a5e' : pick(rng, autumn)); leaves.setColorAt(i, c);
-      d.position.set(x + 0.5 * s, 4.2 * s, z - 0.2 * s); d.scale.set(s * 0.5, s * 0.62, s * 0.5); d.updateMatrix(); leaves2.setMatrixAt(i, d.matrix); leaves2.setColorAt(i, c.clone().multiplyScalar(1.08));
+    const s = rand(rng, 0.8, 1.55); const maple = opts.autumn ? rng() < 0.5 : rng() < 0.3;
+    d.rotation.set(0, 0, 0);
+    d.position.set(x, 1.25 * s, z); d.scale.set(0.52 * s, 2.5 * s, 0.52 * s); d.rotation.y = rng() * 0.5; d.updateMatrix(); trunks.setMatrixAt(i, d.matrix);
+    if (maple) {
+      c.set(snow ? '#79a98c' : pick(rng, autumn));
+      d.rotation.y = (rng() - 0.5) * 0.5;
+      d.position.set(x, 3.35 * s, z); d.scale.set(3.1 * s, 2.5 * s, 3.1 * s); d.updateMatrix(); leaves.setMatrixAt(li, d.matrix); leaves.setColorAt(li, c); li++;
+      const c2 = c.clone().multiplyScalar(1.12);
+      d.rotation.y = rng() * 0.8;
+      d.position.set(x + 0.75 * s, 4.7 * s, z - 0.35 * s); d.scale.set(1.9 * s, 1.7 * s, 1.9 * s); d.updateMatrix(); leaves.setMatrixAt(li, d.matrix); leaves.setColorAt(li, c2); li++;
+      d.position.set(x - 0.95 * s, 4.35 * s, z + 0.45 * s); d.scale.set(1.6 * s, 1.5 * s, 1.6 * s); d.updateMatrix(); leaves.setMatrixAt(li, d.matrix); leaves.setColorAt(li, c2); li++;
     } else {
-      d.position.set(x, 3.7 * s, z); d.scale.set(s, s, s); d.updateMatrix(); leaves.setMatrixAt(i, d.matrix);
-      c.set(pick(rng, pineColors)); leaves.setColorAt(i, c);
-      d.position.set(x, 5.2 * s, z); d.scale.set(s * 0.66, s * 0.8, s * 0.66); d.updateMatrix(); leaves2.setMatrixAt(i, d.matrix); leaves2.setColorAt(i, c.clone().multiplyScalar(1.12));
+      c.set(pick(rng, pineColors));
+      d.rotation.y = rng() * 0.4;
+      d.position.set(x, 3.5 * s, z); d.scale.set(3.2 * s, 1.7 * s, 3.2 * s); d.updateMatrix(); leaves.setMatrixAt(li, d.matrix); leaves.setColorAt(li, c); li++;
+      d.position.set(x, 4.9 * s, z); d.scale.set(2.3 * s, 1.55 * s, 2.3 * s); d.rotation.y = (rng() - 0.5) * 0.4; d.updateMatrix(); leaves.setMatrixAt(li, d.matrix); leaves.setColorAt(li, c.clone().multiplyScalar(1.1)); li++;
+      d.position.set(x, 6.0 * s, z); d.scale.set(1.45 * s, 1.3 * s, 1.45 * s); d.updateMatrix(); leaves.setMatrixAt(li, d.matrix); leaves.setColorAt(li, snow ? c.clone().lerp(new THREE.Color('#ffffff'), 0.45) : c.clone().multiplyScalar(1.18)); li++;
     }
   });
-  trunks.castShadow = false; leaves.castShadow = false; leaves2.castShadow = false;
-  trunks.instanceMatrix.needsUpdate = true; leaves.instanceMatrix.needsUpdate = true; leaves2.instanceMatrix.needsUpdate = true;
-  if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true; if (leaves2.instanceColor) leaves2.instanceColor.needsUpdate = true;
-  g.add(trunks, leaves, leaves2);
+  trunks.castShadow = true; trunks.receiveShadow = true; leaves.castShadow = true; leaves.receiveShadow = true;
+  trunks.instanceMatrix.needsUpdate = true; leaves.instanceMatrix.needsUpdate = true;
+  if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+  g.add(trunks, leaves);
 }
 
 function boundaryFence(world, opts = {}) {
@@ -256,30 +263,30 @@ function baseGround(world, opts = {}) {
   const isSnow = !!opts.snow;
   const isDirt = !!opts.dirt;
   const groundTex = isSnow ? snowTexture() : isDirt ? dirtTexture() : grassTexture();
-  const outer = plane(g, 160, 160, M(isSnow ? '#dfe8ef' : '#35402f', { rough: 1 }), 0, -0.06, 0);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(74, 76), new THREE.MeshStandardMaterial({ map: T(groundTex, 16, 16), roughness: 0.96 }));
+  const outer = plane(g, 160, 160, M(isSnow ? '#eef5ff' : isDirt ? '#b47c48' : '#4fae46', { rough: 1 }), 0, -0.06, 0);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(74, 76), new THREE.MeshStandardMaterial({ map: T(groundTex, 9, 9), roughness: 0.96 }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, -1); ground.receiveShadow = true; g.add(ground);
 
   // road along the south edge
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(76, 8.5), new THREE.MeshStandardMaterial({ map: T(asphaltTexture(), 14, 2), roughness: 0.92 }));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(76, 8.5), new THREE.MeshStandardMaterial({ map: T(asphaltTexture(), 10, 1.4), roughness: 0.92 }));
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0.0, 27.2); road.receiveShadow = true; g.add(road);
   // sidewalks on both road edges (top edge partially inside playable)
-  const swMat = new THREE.MeshStandardMaterial({ map: T(sidewalkTexture(), 22, 1), roughness: 0.9 });
-  for (const z of [22.4, 32.0]) { const sw = box(g, 76, 0.12, 1.4, swMat, 0, 0.05, z, { cast: false }); }
+  const swMat = new THREE.MeshStandardMaterial({ map: T(sidewalkTexture(), 10, 1), roughness: 0.9 });
+  for (const z of [22.4, 32.0]) { const sw = box(g, 76, 0.14, 1.5, swMat, 0, 0.06, z, { cast: false }); }
   // dashed center line
-  for (let x = -36; x <= 36; x += 3.2) box(g, 1.6, 0.02, 0.16, M('#e0b23a', { rough: 0.8 }), x, 0.03, 27.2, { cast: false, receive: false });
+  for (let x = -36; x <= 36; x += 3.2) box(g, 1.6, 0.02, 0.16, M('#ffd23f', { rough: 0.8 }), x, 0.03, 27.2, { cast: false, receive: false });
   // parking lot / forecourt
   const lotW = opts.lotW || 26, lotD = opts.lotD || 19, lotZ = opts.lotZ ?? 12.5;
-  const lot = new THREE.Mesh(new THREE.PlaneGeometry(lotW, lotD), new THREE.MeshStandardMaterial({ map: T(asphaltTexture(), lotW / 5, lotD / 5), roughness: 0.93 }));
+  const lot = new THREE.Mesh(new THREE.PlaneGeometry(lotW, lotD), new THREE.MeshStandardMaterial({ map: T(asphaltTexture(), lotW / 7, lotD / 7), roughness: 0.93 }));
   lot.rotation.x = -Math.PI / 2; lot.position.set(opts.lotX || 0, 0.012, lotZ); lot.receiveShadow = true; g.add(lot);
   // parking bay lines
-  const lineMat = M('#d9d6c8', { rough: 0.85 });
+  const lineMat = M('#fff7e6', { rough: 0.85 });
   for (let i = -3; i <= 3; i++) {
-    box(g, 0.12, 0.02, 4.6, lineMat, i * 3.1 + (opts.lotX || 0), 0.03, lotZ + (opts.lotZ ?? 12.5) - 4.5, { cast: false, receive: false });
+    box(g, 0.14, 0.02, 4.6, lineMat, i * 3.1 + (opts.lotX || 0), 0.03, lotZ + (opts.lotZ ?? 12.5) - 4.5, { cast: false, receive: false });
   }
   // curb around lot (thin)
-  const curbMat = M('#8e8e88', { rough: 0.9 });
-  box(g, lotW + 0.5, 0.22, 0.3, curbMat, opts.lotX || 0, 0.1, lotZ - lotD / 2, { cast: false });
+  const curbMat = M('#b9b6ad', { rough: 0.9 });
+  box(g, lotW + 0.5, 0.24, 0.34, curbMat, opts.lotX || 0, 0.11, lotZ - lotD / 2, { cast: false });
 }
 
 // ------------------------------------------------------------ WORLD BUILD ----
@@ -613,20 +620,35 @@ export function buildWorld(loc) {
       break;
     }
     case 'start': default: {
-      building(world, { x: 0, z: -15, w: 14, h: 5, d: 9, color: '#c8b98f', door: true, roofColor: '#2c3138', seed: 111, frontMat: storefrontMat({ base: '#c8b98f', band: '#1f4d3a', glass: '#7fb4a8', sign: 'SUNNY PALMS', shelves: true, seed: 1 }) });
-      cand.push([-5, -8.9], [5, -8.9]);
+      building(world, { x: 0, z: -15, w: 14, h: 5, d: 10, color: '#e8c98a', door: false, roofColor: '#d94f3a', trim: '#fff1d6', seed: 111, frontMat: storefrontMat({ base: '#e8c98a', band: '#1f6b4a', glass: '#7fd0c4', sign: 'SUNNY PALMS', shelves: true, seed: 1 }) });
+      frontSign(world, loc.title, { x: 0, y: 6.1, z: -9.4, w: 11, h: 1.5, bg: '#1f6b4a', fg: '#fff1b8', sub: 'EVERYTHING MUST GO · EVEN THE WALLS', glow: 0.55 });
+      box(world.group, 13.4, 0.22, 2.4, M('#ef7a3a', { rough: 0.8 }), 0, 3.55, -8.8, { rx: 0.12 });
+      for (let i = 0; i < 4; i++) box(world.group, 0.22, 3.3, 0.22, M('#fff1d6'), -6 + i * 4, 1.65, -7.6);
+      // parking lot dressing: dumpster, carts, picnic bench, abandoned cars
+      box(world.group, 2.6, 1.4, 1.5, M('#2f8f6b', { rough: 0.7 }), 8.9, 0.72, -8.5); world.colliders.push({ minX: 7.5, maxX: 10.3, minZ: -9.4, maxZ: -7.6 });
+      for (const [x, z] of [[-7.4, -6.2], [-6.2, -5.6]]) { box(world.group, 0.7, 0.8, 1.05, M('#c6ced6', { metal: 0.5, rough: 0.5 }), x, 0.55, z, { ry: rng() }); box(world.group, 0.04, 0.5, 0.9, M('#fff3b0'), x + 0.4, 0.9, z); }
+      wreckCar(world, -9.2, 8.2, 0.25, 0x4a82c4);
+      wreckCar(world, 9.6, 7.4, -0.35, 0xe0a53a);
+      // red picnic table by the store
+      box(world.group, 2.4, 0.14, 0.9, M('#d94f3a', { rough: 0.8 }), 5.2, 0.82, -4.4);
+      box(world.group, 0.18, 0.8, 0.8, M('#a83a2c'), 4.3, 0.4, -4.4); box(world.group, 0.18, 0.8, 0.8, M('#a83a2c'), 6.1, 0.4, -4.4);
+      cand.push([6.2, 12.6], [-5.6, 12.2], [9.4, 4.2], [-10.4, -3.2], [4.2, -6.4], [-5, -8.9], [5, -8.9], [-11.5, 9], [11.5, 12]);
+      world.extra.spawnAreas = [];
       break;
     }
   }
 
   // ---- place the exit car (the party's ride / getaway car) unless border (still parked to the south)
   const exitCar = createCar(loc.carType || pick(world.rng, ['sedan', 'wagon', 'pickup', 'hatch']), loc.carColor ?? 0x8a6b4a, { lights: true, rough: 0.45 });
-  exitCar.position.set(world.exit.x || 0, 0, 22.6);
-  exitCar.rotation.y = loc.type === 'border' ? 0.3 : 0.12;
+  const exitPos = loc.type === 'border' ? { x: 0, z: 22.6 } : { x: 6.4, z: 18.6 };
+  exitCar.position.set(exitPos.x, 0, exitPos.z);
+  exitCar.rotation.y = loc.type === 'border' ? 0.3 : 0.1;
   world.group.add(exitCar);
   world.exitCar = exitCar;
   if (loc.type !== 'border') {
-    world.exit = { x: 0.2, z: 22.6, r: 3.9, label: 'Get in the car & leave' };
+    world.exit = { x: exitPos.x, z: exitPos.z, r: 3.9, label: 'Get in the car & leave' };
+    // solid body so nobody clips through the getaway car (and loot never spawns inside it)
+    world.colliders.push({ minX: exitPos.x - 1.15, maxX: exitPos.x + 1.15, minZ: exitPos.z - 2.3, maxZ: exitPos.z + 2.3 });
   }
 
   // ---- loot caches

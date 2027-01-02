@@ -132,77 +132,7 @@ function hideHud() { hud.classList.add('hidden'); }
 function escape(s) { return esc(s); }
 
 // ================================================================ TITLE ====
-// Hand-built pixel-art forest backdrop in the spirit of the original title screen:
-// chunky stepped pines, misty green night, a red station wagon and a shambling horde.
-function titleBackdropHtml() {
-  let seed = 90210;
-  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const rects = [];
-  const rect = (x, y, w, h, c, o) => { rects.push(`<rect x="${Math.round(x)}" y="${Math.round(y)}" width="${Math.round(w)}" height="${Math.round(h)}" fill="${c}"${o ? ` opacity="${o}"` : ''}/>`); };
-  // stars
-  for (let i = 0; i < 46; i++) rect(rnd() * 480, rnd() * 120, rnd() < 0.25 ? 2 : 1, 1, rnd() < 0.3 ? '#ffe9a8' : '#bfe6d8', 0.35 + rnd() * 0.55);
-  // blocky moon
-  for (let dy = -13; dy <= 13; dy++) { const half = Math.round(Math.sqrt(169 - dy * dy)); rect(402 - half, 44 + dy, half * 2, 1, '#f3e7b4'); }
-  rect(396, 37, 5, 4, '#d9c98f'); rect(404, 48, 6, 5, '#d9c98f'); rect(392, 50, 3, 3, '#d9c98f');
-  // glow behind the clearing
-  rects.push(`<ellipse cx="240" cy="126" rx="190" ry="96" fill="#2f7a5c" opacity="0.34"/>`);
-  rects.push(`<ellipse cx="240" cy="150" rx="140" ry="54" fill="#4aa377" opacity="0.22"/>`);
-  // distant mist bands
-  for (let i = 0; i < 5; i++) rect(70 + i * 34, 168 + i * 9, 210 - i * 14, 2, '#8fd0b0', 0.09);
-  // stepped pixel pine
-  const pine = (x, baseY, h, w, c, shade) => {
-    const tiers = 7;
-    rect(x - 2, baseY - 12, 4, 12, shade || '#07171a');
-    for (let t = 0; t < tiers; t++) {
-      const k = (t + 1) / tiers;
-      const tw = Math.max(3, Math.round(w * k));
-      const y = Math.round(baseY - 12 - (h - 12) * (t / tiers));
-      const th = Math.ceil((h - 12) / tiers) + 1;
-      rect(x - tw / 2, y, tw, th, c);
-      if (shade && t % 2 === 0) rect(x - tw / 2, y, Math.max(1, Math.round(tw * 0.32)), th, shade);
-    }
-    rect(x - 2, baseY - h - 4, 4, 5, c);
-  };
-  // far tree line
-  for (let x = -6; x < 490; x += 9 + Math.floor(rnd() * 9)) pine(x, 236, 34 + rnd() * 26, 12 + rnd() * 8, '#0b2b2b');
-  // mid forest, both sides of the clearing
-  for (let x = -10; x < 490; x += 14 + Math.floor(rnd() * 14)) {
-    const mid = Math.abs(x - 240);
-    if (mid < 88 && rnd() < 0.72) continue;
-    pine(x, 248 + rnd() * 10, 46 + rnd() * 44, 16 + rnd() * 14, rnd() < 0.5 ? '#0d3330' : '#0f3b34', '#0a2a2a');
-  }
-  // ground
-  rect(0, 246, 480, 24, '#0a2626');
-  rect(0, 250, 480, 2, '#1d4f43', 0.6);
-  for (let i = 0; i < 60; i++) rect(rnd() * 480, 252 + rnd() * 16, 2 + rnd() * 4, 1, rnd() < 0.5 ? '#123a34' : '#17463b', 0.8);
-  // road running toward the horizon
-  rects.push('<polygon points="219,246 261,246 318,270 162,270" fill="#242a3a"/>');
-  rects.push('<polygon points="219,246 222,246 178,270 162,270" fill="#3a4258"/>');
-  rects.push('<polygon points="258,246 261,246 318,270 302,270" fill="#1a1f2e"/>');
-  for (let i = 0; i < 6; i++) { const y = 249 + i * i * 0.7 + i * 2.2, w = 1 + i * 0.8; rect(240 - w / 2, y, Math.max(1, w), 2 + i * 0.4, '#d8bf62'); }
-  // wired fence posts flanking the road
-  for (const [fx, fy, fh] of [[208, 250, 8], [196, 252, 9], [183, 254, 10], [168, 257, 11], [276, 250, 8], [290, 252, 9], [305, 254, 10], [323, 257, 11]]) rect(fx, fy - fh, 2, fh, '#1c2f38');
-  // tiny survivors & zombies on the road
-  const peep = (x, y, body, head, hair) => { rect(x, y, 4, 5, body); rect(x, y - 4, 4, 4, head); rect(x, y - 5, 4, 2, hair); rect(x - 1, y + 1, 1, 3, body); rect(x + 4, y + 1, 1, 3, body); };
-  peep(224, 252, '#b23a3a', '#d9a57a', '#3a2416'); peep(232, 251, '#3f6fb5', '#e0b088', '#c9a23a'); peep(249, 252, '#3d8a55', '#8fae76', '#26381f'); peep(257, 254, '#4a5a7a', '#7e9a6a', '#20261c'); peep(208, 253, '#8a2f4a', '#8fae76', '#2a2f22'); peep(272, 253, '#6a5a8a', '#7e9a6a', '#26221c');
-  // red station wagon with headlights
-  rect(228, 256, 26, 7, '#b4383c'); rect(232, 252, 17, 5, '#c9484a'); rect(234, 253, 5, 3, '#9fd3de'); rect(241, 253, 5, 3, '#9fd3de');
-  rect(227, 259, 2, 2, '#ffe58a'); rect(253, 259, 2, 2, '#ffe58a'); rect(230, 263, 4, 3, '#0b0b10'); rect(248, 263, 4, 3, '#0b0b10');
-  rect(233, 257, 15, 1, '#7a2327'); rect(253, 258, 3, 1, '#e85a50');
-  // foreground framing pines
-  for (const [px, ph, pw] of [[22, 150, 46], [56, 118, 36], [440, 140, 42], [468, 162, 50], [-2, 128, 38], [486, 132, 40]]) pine(px, 276, ph, pw, '#061a1d', '#0a2628');
-  // edge grass tufts
-  for (let i = 0; i < 26; i++) { const gx = rnd() < 0.5 ? rnd() * 120 : 360 + rnd() * 120; rect(gx, 266 + rnd() * 4, 1, 2 + rnd() * 3, '#1b5244'); }
-  return `<svg class="title-bg" viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true">
-    <defs>
-      <linearGradient id="tbSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06121c"/><stop offset="0.45" stop-color="#0b2629"/><stop offset="1" stop-color="#133b34"/></linearGradient>
-      <radialGradient id="tbVig" cx="0.5" cy="0.45" r="0.75"><stop offset="0.45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#03060c" stop-opacity="0.72"/></radialGradient>
-    </defs>
-    <rect width="480" height="270" fill="url(#tbSky)"/>
-    ${rects.join('')}
-    <rect width="480" height="270" fill="url(#tbVig)"/>
-  </svg>`;
-}
+// The title screen floats over the live 3D sunset road scene rendered by the engine.
 function showTitle() {
   screen = 'title'; input.enabled = false; input.resetTransient(); pauseOpen = false; activeEvent = null;
   driveCtx = null; state = null; loc = null; closeHudExtras();
@@ -213,14 +143,13 @@ function showTitle() {
   const saved = G.hasSavedRun();
   overlay.innerHTML = `
   <div class="screen title-screen">
-    ${titleBackdropHtml()}
     <div class="title-center">
-      <div class="logo" aria-label="Death Road to Canada">
+      <div class="logo" aria-label="Death Road North">
         <span class="logo-l1">DEATH ROAD</span>
-        <span class="logo-to">TO</span>
-        <span class="logo-l2">CANADA</span>
+        <span class="logo-to">3D CO-OP APOCALYPSE</span>
+        <span class="logo-l2">NORTH</span>
       </div>
-      <div class="title-tag">3D CO-OP ZOMBIE APOCALYPSE ROAD TRIP</div>
+      <div class="title-tag">ZOMBIE ROAD TRIP TO THE GREAT WHITE NORTH</div>
       <nav class="title-menu">
         <button class="btn primary title-btn" id="btn-new">START GAME</button>
         ${saved ? '<button class="btn title-btn" id="btn-continue">CONTINUE RUN</button>' : ''}
@@ -750,22 +679,28 @@ function startRunFromSetup() {
 }
 
 // ================================================================== MAP ====
-const MAP_W = 1180, MAP_H = 430;
+const MAP_W = 1180, MAP_H = 490;
 function nodePos(n, layers) {
   const arr = layers[n.layer] || [n];
+  const maxN = Math.max(...layers.map(l => l.length));
+  const spacing = maxN >= 5 ? 90 : maxN === 4 ? 100 : maxN === 3 ? 132 : 156;
+  const cy = maxN >= 5 ? 260 : 252;
   const cx = 76 + n.layer * 102;
-  const cy = 215 + (n.idx - (arr.length - 1) / 2) * 106;
-  return { x: cx, y: cy };
+  const y = cy + (n.idx - (arr.length - 1) / 2) * spacing;
+  return { x: cx, y };
 }
 const OBJ_TAG = { trade: 'CAMP', siege: 'SIEGE', border: 'CANADA', loot: 'LOOT', start: 'START' };
-function shortTitle(t) { return t.length > 17 ? t.slice(0, 16) + '…' : t; }
+function shortTitle(t) { return t.length > 16 ? t.slice(0, 15) + '…' : t; }
 
 function showMap() {
   screen = 'map'; pauseOpen = false; activeEvent = null; eventResult = null; tradeStock = null;
   engine.stop(); input.enabled = false; input.resetTransient(); hideHud(); driveHud.classList.add('hidden');
   audio.setMood('map', 1);
   overlay.className = '';
-  selectedNodeId = null; renderMap();
+  // Continuing an unfinished stop should land on that stop (with its Explore button), not skip past it.
+  const cur = G.currentNode(state);
+  selectedNodeId = cur && !cur.cleared ? cur.id : null;
+  renderMap();
 }
 function renderMap() {
   const layers = state.route.layers; const all = layers.flat();
@@ -787,7 +722,8 @@ function renderMap() {
   let nodesSvg = '';
   for (const n of all) {
     const p = pos.get(n.id);
-    const cls = ['rnode', n.id === cur.id ? 'cur' : '', reachIds.has(n.id) ? 'reach' : '', n.cleared ? 'cleared' : '', n.id === selectedNodeId ? 'sel' : '', (!reachIds.has(n.id) && n.id !== cur.id && !n.visited && !n.cleared) ? 'locked' : ''].join(' ');
+    const showLabel = n.id === cur.id || reachIds.has(n.id) || n.cleared || n.id === selectedNodeId;
+    const cls = ['rnode', n.id === cur.id ? 'cur' : '', reachIds.has(n.id) ? 'reach' : '', n.cleared ? 'cleared' : '', n.id === selectedNodeId ? 'sel' : '', showLabel ? 'show-label' : '', (!reachIds.has(n.id) && n.id !== cur.id && !n.visited && !n.cleared) ? 'locked' : ''].join(' ');
     const tag = n.id === 'n0_0' ? 'START' : OBJ_TAG[n.objective] || 'LOOT';
     nodesSvg += `<g class="${cls}" data-node="${n.id}" transform="translate(${p.x},${p.y})">
       ${reachIds.has(n.id) ? '<circle class="pulse" r="24"/>' : ''}
@@ -804,7 +740,8 @@ function renderMap() {
   for (let L = 0; L <= 10; L++) {
     const x = 76 + L * 102;
     const label = L === 0 ? 'START' : L === 10 ? '🍁 CANADA' : `DAY ${L}`;
-    heads += `<text class="layer-label" x="${x}" y="26">${label}</text>`;
+    // Render labels a little larger now that the route uses the full map height.
+  heads += `<text class="layer-label" x="${x}" y="26">${label}</text>`;
   }
 
   const cost = sel && reachIds.has(sel.id) ? G.travelCost(state, sel) : null;
@@ -826,10 +763,14 @@ function renderMap() {
           const v = state.supplies[k] || 0; const warn = (k === 'food' && v < need) || (k === 'gas' && v < 4);
           return `<span class="sup ${warn ? 'warn' : ''}"><span class="i">${ic}</span><span class="k">${label}</span><b>${v}</b></span>`;
         }).join('')}</div>
-        <div class="map-canvas-box">
-          <svg id="route-svg" viewBox="0 0 ${MAP_W} ${MAP_H}" preserveAspectRatio="xMidYMid meet">${heads}${edgesSvg}${nodesSvg}</svg>
-          <div class="map-zoom-tip">Click any stop for intel<br>Highlighted stops are reachable</div>
+        <div class="map-toolbar">
           <div class="map-legend"><span><b>●</b> You are here</span><span><b style="color:#ffb703">●</b> Reachable</span><span><b style="color:#4fd48f">✓</b> Cleared</span><span>🍁 Border: Day 10+</span></div>
+          <div class="map-zoom-tip">${IS_TOUCH ? 'Tap a stop for intel · swipe map to pan' : 'Click any stop for intel · highlighted stops are reachable'}</div>
+        </div>
+        <div class="map-canvas-box">
+          <div class="map-scroll" id="map-scroll">
+            <svg id="route-svg" viewBox="0 0 ${MAP_W} ${MAP_H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Route from Florida to Canada">${heads}${edgesSvg}${nodesSvg}</svg>
+          </div>
         </div>
       </div>
       <div class="map-side">${renderMapSide(sel, cur, reachIds, cost, need, carDef)}</div>
@@ -837,6 +778,12 @@ function renderMap() {
   </div>`;
 
   overlay.querySelectorAll('[data-node]').forEach(g => g.addEventListener('click', () => { selectedNodeId = g.dataset.node; audio.play('click', { volume: 0.5 }); renderMap(); }));
+  // On narrow screens the route map pans horizontally — start near the party's current day.
+  const mapScroll = $('map-scroll');
+  if (mapScroll && mapScroll.scrollWidth > mapScroll.clientWidth + 4) {
+    const focus = pos.get(cur.id) || { x: 180 };
+    mapScroll.scrollLeft = Math.max(0, Math.min(mapScroll.scrollWidth - mapScroll.clientWidth, ((focus.x + 170) / MAP_W) * mapScroll.scrollWidth - mapScroll.clientWidth * 0.42));
+  }
   $('map-menu').onclick = () => openMapMenu();
   $('map-codex').onclick = () => { codexFrom = 'map'; renderCodexOverlay(); };
   const bt = $('btn-travel'); if (bt) bt.onclick = () => startTravel(sel);
@@ -1061,7 +1008,7 @@ function arriveLeg() {
   const pending = state.pending;
   const evId = pending?.eventId || null;
   const mode = pending?.mode || 'drive';
-  G.commitTravel(state);
+  const upkeepLines = G.commitTravel(state) || [];
   const node = G.currentNode(state);
   // all players starved? defeat
   if (G.livingCount(state) === 0) {
@@ -1071,15 +1018,13 @@ function arriveLeg() {
   G.saveRun(state);
   if (evId) {
     const ev = G.eventById(evId);
-    if (ev) { activeEvent = ev; eventUpkeep = lastUpkeepLines; lastUpkeepLines = []; showEventModal(ev); return; }
+    if (ev) { activeEvent = ev; eventUpkeep = upkeepLines; showEventModal(ev); return; }
   }
-  lastUpkeepLines = [];
+  // No road event this leg: surface the upkeep briefly on arrival.
+  for (const line of upkeepLines) toast(line, /hungry|hunger|collapses|dies|poisonous|walks off|argument/i.test(line) ? 'warn' : 'info');
+  if (mode === 'walk') toast(`Arrived on foot — ${state.supplies.food} food left, ${state.car.durability <= 0 ? 'car is busted' : 'car is waiting back at the last stop'}.`, 'info');
   enterExplore();
 }
-let lastUpkeepLines = [];
-// Wrap commitTravel locally so we can show daily upkeep lines in the event modal / toast
-const _origCommit = G.commitTravel;
-function commitAndRemember() { return _origCommit(state); }
 
 // ================================================================ EVENTS ====
 function showEventModal(ev) {

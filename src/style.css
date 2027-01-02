@@ -291,14 +291,14 @@ h1, h2, h3, .head { font-family: var(--font-head); font-weight: 400; letter-spac
 .tb-shoot { right: calc(116px + var(--sar)); bottom: calc(74px + var(--sab)); width: 66px; height: 66px; }
 .tb-dodge { right: calc(28px + var(--sar)); bottom: calc(130px + var(--sab)); width: 62px; height: 62px; font-size: 15px; }
 .tb-use { right: calc(112px + var(--sar)); bottom: calc(160px + var(--sab)); width: 62px; height: 62px; }
-.tb-heal { right: calc(180px + var(--sar)); bottom: calc(104px + var(--sab)); width: 52px; height: 52px; font-size: 14px; }
+.tb-heal { right: calc(188px + var(--sar)); bottom: calc(104px + var(--sab)); width: 52px; height: 52px; font-size: 14px; }
 .tb-squad { right: calc(186px + var(--sar)); bottom: calc(30px + var(--sab)); width: 52px; height: 52px; font-size: 12px; }
-.tb-sprint { right: calc(102px + var(--sar)); bottom: calc(16px + var(--sab)); width: 58px; height: 46px; border-radius: 14px; font-size: 14px; }
+.tb-sprint { right: calc(112px + var(--sar)); bottom: calc(16px + var(--sab)); width: 58px; height: 46px; border-radius: 14px; font-size: 14px; }
 .tb-throw { right: calc(246px + var(--sar)); bottom: calc(66px + var(--sab)); width: 52px; height: 52px; font-size: 12px; border-color: rgba(255, 196, 86, 0.55); }
 .touch-on .touch-controls { display: block; }
 .touch-on .controls-strip { display: none; }
 .touch-on .hud-left { bottom: calc(168px + var(--sab)); width: 200px; transform: scale(0.86); transform-origin: left bottom; }
-.touch-on .prompt { bottom: calc(190px + var(--sab)); }
+.touch-on .prompt { bottom: calc(332px + var(--sab)); }
 .tb-sprint, .tb-shoot, .tb-dodge, .tb-use, .tb-heal, .tb-squad, .tb-hit, .tb-throw { touch-action: none; }
 
 /* ============================================================ DRIVE HUD */
@@ -672,9 +672,9 @@ input[type='range'] { accent-color: var(--amber); }
 .ctrl-table td { border-bottom: 2px dashed #2f3566; padding: 7px 6px; }
 .ctrl-table td:first-child { color: var(--amber2); }
 
-/* ---- TITLE: pixel forest, stacked logo & centered arcade menu ---- */
-.title-screen { padding: 0; display: flex; align-items: center; justify-content: center; background: #071418; overflow: hidden; }
-.title-bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+/* ---- TITLE: live 3D sunset road, stacked logo & centered arcade menu ---- */
+.title-screen { padding: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 42%, rgba(5, 7, 16, 0.34) 0%, rgba(5, 7, 16, 0.16) 44%, rgba(5, 7, 16, 0.56) 100%); }
 .title-center { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 14px 16px 44px; max-height: 100%; overflow-y: auto; width: 100%; scrollbar-width: none; }
 .title-center::-webkit-scrollbar { display: none; }
 .logo { display: flex; flex-direction: column; align-items: center; font-family: var(--font-head); line-height: 1; user-select: none; }
@@ -824,7 +824,8 @@ input[type='range'] { accent-color: var(--amber); }
 .rnode.cur .nbg { stroke: #fff; stroke-width: 3; fill: #5a2338; }
 .rnode.sel .nbg { stroke: #fff; stroke-width: 3.2; fill: #3b3a86; }
 .rnode.cleared .nbg { fill: #11402c; stroke: #57d772; stroke-width: 2.4; }
-.rnode .nlabel { font-family: var(--font-body); font-size: 13.5px; font-weight: 600; fill: #f0edff; }
+.rnode .nlabel { font-family: var(--font-body); font-size: 12.5px; font-weight: 600; fill: #f0edff; opacity: 0; pointer-events: none; }
+.rnode.show-label .nlabel, .rnode:hover .nlabel, .rnode.sel .nlabel { opacity: 1; }
 .rnode .nsub { font-family: var(--font-head); font-size: 6.5px; fill: #ffe27a; letter-spacing: 0.04em; }
 .rnode .nicon { font-size: 20px; }
 .rnode .pulse { stroke: #ffcf4a; stroke-width: 2.5; }
@@ -1063,3 +1064,94 @@ input[type='range'] { accent-color: var(--amber); }
   .stat-chip { padding: 3px 7px; }
   .title-hint { display: none; }
 }
+
+/* ====================================================== FINAL QA POLISH ==== */
+/* ---- route map: toolbar outside the map, crisp labels, mobile panning ---- */
+.map-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; flex: none; }
+.map-legend { position: static; display: flex; gap: 10px; flex-wrap: wrap; padding: 4px 8px; }
+.map-zoom-tip { position: static; text-align: left; }
+.map-scroll { position: absolute; inset: 0; overflow: hidden; z-index: 1; }
+#route-svg { position: static; inset: auto; width: 100%; height: 100%; display: block; }
+.rnode .nlabel { font-size: 15px; }
+.rnode .nsub { font-size: 10px; }
+.layer-label { font-size: 10px; }
+.rnode .nicon { font-size: 22px; }
+.siege-banner { z-index: 3; }
+
+@media (max-width: 1000px) {
+  .map-canvas-box { min-height: 200px; }
+}
+
+@media (max-width: 700px) {
+  .map-wrap { display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; }
+  .map-main { flex: none; padding: 8px 10px 10px; gap: 8px; }
+  .map-side { flex: none; overflow: visible; padding: 12px 12px 20px; border-top: 4px solid #07040f; box-shadow: inset 0 3px 0 #4b4688; }
+  .supply-strip { flex-wrap: nowrap; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: thin; }
+  .supply-strip .sup { flex: none; }
+  .map-toolbar { gap: 4px 8px; }
+  .map-zoom-tip { font-size: 12px; }
+  .map-legend { gap: 8px; font-size: 12px; padding: 3px 6px; }
+  .map-canvas-box { flex: none; height: 300px; min-height: 0; }
+  .map-scroll { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-x; overscroll-behavior-x: contain; }
+  #route-svg { height: 100%; width: auto; max-width: none; aspect-ratio: 1180 / 490; }
+  .siege-banner { top: 122px; }
+  .side-actions .row { flex-wrap: wrap; }
+}
+
+@media (max-width: 460px) {
+  /* Compact portrait touch cluster: two thumb arcs that never collide with the joystick. */
+  .touch-controls .joystick { left: calc(16px + var(--sal)); bottom: calc(20px + var(--sab)); width: 118px; height: 118px; }
+  .touch-controls .joystick-knob { width: 50px; height: 50px; margin: -25px 0 0 -25px; }
+  .tb-hit { right: calc(14px + var(--sar)); bottom: calc(22px + var(--sab)); width: 82px; height: 82px; font-size: 22px; }
+  .tb-shoot { right: calc(100px + var(--sar)); bottom: calc(28px + var(--sab)); width: 64px; height: 64px; }
+  .tb-dodge { right: calc(20px + var(--sar)); bottom: calc(108px + var(--sab)); width: 58px; height: 58px; font-size: 13px; }
+  .tb-use { right: calc(96px + var(--sar)); bottom: calc(96px + var(--sab)); width: 58px; height: 58px; }
+  .tb-heal { right: calc(104px + var(--sar)); bottom: calc(158px + var(--sab)); width: 46px; height: 46px; font-size: 12px; }
+  .tb-throw { right: calc(18px + var(--sar)); bottom: calc(170px + var(--sab)); width: 48px; height: 48px; font-size: 11px; }
+  .tb-squad { right: calc(166px + var(--sar)); bottom: calc(66px + var(--sab)); width: 48px; height: 48px; font-size: 11px; }
+  .tb-sprint { right: calc(166px + var(--sar)); bottom: calc(18px + var(--sab)); width: 56px; height: 44px; border-radius: 14px; font-size: 12px; }
+  .touch-on .prompt { bottom: calc(332px + var(--sab)); font-size: 8px; line-height: 1.5; padding: 6px 10px 6px 6px; max-width: calc(100vw - 24px); white-space: normal; }
+  .touch-on .prompt .key { min-width: 24px; height: 24px; font-size: 7px; }
+}
+@media (max-width: 360px) {
+  .touch-controls .joystick { left: calc(12px + var(--sal)); width: 112px; height: 112px; }
+  .joystick-knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+  .tb-sprint { width: 48px; }
+}
+@media (max-width: 340px) {
+  /* Extra-narrow phones (320px): shrink the stick and tuck the two utility keys into the gap. */
+  .touch-on .hud-left { width: 178px; }
+  .touch-controls .joystick { left: calc(12px + var(--sal)); bottom: calc(18px + var(--sab)); width: 100px; height: 100px; }
+  .joystick-knob { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+  .tb-hit { right: calc(8px + var(--sar)); }
+  .tb-dodge { right: calc(14px + var(--sar)); }
+  .tb-shoot { right: calc(94px + var(--sar)); }
+  .tb-use { right: calc(92px + var(--sar)); }
+  .tb-heal { right: calc(98px + var(--sar)); }
+  .tb-throw { right: calc(12px + var(--sar)); }
+  .tb-squad { left: calc(114px + var(--sal)); right: auto; bottom: calc(22px + var(--sab)); }
+  .tb-sprint { left: calc(114px + var(--sal)); right: auto; bottom: calc(76px + var(--sab)); width: 44px; height: 44px; }
+}
+@media (max-height: 520px) {
+  /* Short/landscape touch screens: park the prompt under the skyline so it clears the party cards and controls. */
+  .touch-on .prompt { top: calc(126px + env(safe-area-inset-top, 0px)); bottom: auto; font-size: 8px; line-height: 1.5; padding: 5px 10px 5px 6px; max-width: calc(100vw - 32px); white-space: normal; }
+  .touch-on .prompt .key { min-width: 24px; height: 24px; font-size: 7px; }
+  .touch-on .minimap-wrap { width: 110px; height: 110px; }
+}
+@media (max-height: 360px) {
+  .touch-on .hud-left { bottom: calc(152px + var(--sab)); max-height: 30vh; }
+  .touch-on .minimap-wrap { width: 86px; height: 86px; }
+}
+@media (max-height: 360px) and (min-width: 560px) {
+  /* Very short landscape: tuck the prompt between the objective card and the minimap, clear of both. */
+  .touch-on .prompt { top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(54vw + 40px); right: calc(106px + var(--sar)); transform: none; max-width: none; font-size: 7px; padding: 4px 6px; }
+}
+@media (max-height: 420px) and (min-width: 640px) {
+  /* Wide-but-short landscape: sit the party cards beside the stick so they clear the objective card. */
+  .touch-on .hud-left { left: calc(150px + var(--sal)); bottom: calc(8px + var(--sab)); max-height: 78vh; transform: scale(0.78); }
+}
+
+.map-wrap, .supply-strip, .map-scroll { scrollbar-width: thin; scrollbar-color: #6c68ae #101430; }
+.map-wrap::-webkit-scrollbar, .supply-strip::-webkit-scrollbar, .map-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.map-wrap::-webkit-scrollbar-track, .supply-strip::-webkit-scrollbar-track, .map-scroll::-webkit-scrollbar-track { background: #101430; }
+.map-wrap::-webkit-scrollbar-thumb, .supply-strip::-webkit-scrollbar-thumb, .map-scroll::-webkit-scrollbar-thumb { background: #6c68ae; border: 2px solid #101430; }

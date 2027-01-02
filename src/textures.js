@@ -26,127 +26,86 @@ function mulberry(seed) {
   return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 
-export function asphaltTexture() {
-  return canvasTex('asphalt', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#3a3d43'; ctx.fillRect(0, 0, w, h);
-    const r = mulberry(11);
-    for (let i = 0; i < 5000; i++) {
-      const x = r() * w, y = r() * h, s = r() * 2 + 0.5;
-      const v = 40 + Math.floor(r() * 45);
-      ctx.fillStyle = `rgba(${v},${v + 2},${v + 6},${0.25 + r() * 0.35})`;
-      ctx.fillRect(x, y, s, s);
+// ---- chunky "block world" ground textures --------------------------------
+// Deliberately tiny canvases (32x32) rendered with nearest-neighbour sampling:
+// every texel reads as a bold painted block instead of noisy photo grain.
+function blockTex(key, seed, palette, opts = {}) {
+  return canvasTex(key, 32, 32, (ctx, w, h) => {
+    const r = mulberry(seed);
+    ctx.fillStyle = palette[0]; ctx.fillRect(0, 0, w, h);
+    const n = opts.cells || 32;
+    const cs = w / n;
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        let col = palette[Math.floor(r() * palette.length)];
+        if (opts.accent && r() < (opts.accentChance ?? 0.06)) col = opts.accent[Math.floor(r() * opts.accent.length)];
+        if (col !== palette[0]) { ctx.fillStyle = col; ctx.fillRect(x * cs, y * cs, cs, cs); }
+        // occasional darker speck for texture depth
+        if (opts.speck && r() < 0.08) { ctx.fillStyle = opts.speck; ctx.fillRect(x * cs, y * cs, cs, cs); }
+      }
     }
-    ctx.strokeStyle = 'rgba(20,21,24,0.5)'; ctx.lineWidth = 1;
-    for (let i = 0; i < 5; i++) {
-      ctx.beginPath(); let x = r() * w, y = r() * h; ctx.moveTo(x, y);
-      for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 40; y += (r() - 0.5) * 40; ctx.lineTo(x, y); }
-      ctx.stroke();
-    }
+    if (opts.draw) opts.draw(ctx, w, h, r);
   });
+}
+
+export function asphaltTexture() {
+  return blockTex('asphalt', 11, ['#5e6777', '#5a6373', '#646e7e', '#556070', '#6a7484'], { accent: ['#747f90', '#6f7a8b'], accentChance: 0.035, speck: '#515b6b', draw: (ctx, w, h, r) => {
+    ctx.fillStyle = 'rgba(78,88,104,0.7)';
+    for (let i = 0; i < 2; i++) { let x = Math.floor(r() * 32), y = Math.floor(r() * 32); for (let k = 0; k < 7; k++) { ctx.fillRect(x, y, 1, 1); x += r() < 0.5 ? 1 : 0; y += 1; } }
+  } });
 }
 
 export function grassTexture() {
-  return canvasTex('grass', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#3d6238'; ctx.fillRect(0, 0, w, h);
-    const r = mulberry(7);
-    for (let i = 0; i < 4200; i++) {
-      const x = r() * w, y = r() * h;
-      const g = 70 + Math.floor(r() * 60), rr = 35 + Math.floor(r() * 35), b = 40 + Math.floor(r() * 30);
-      ctx.strokeStyle = `rgba(${rr},${g},${b},${0.35 + r() * 0.4})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (r() - 0.5) * 4, y - 2 - r() * 4); ctx.stroke();
-    }
-    for (let i = 0; i < 25; i++) {
-      ctx.fillStyle = `rgba(${90 + r() * 40},${60 + r() * 30},30,0.12)`;
-      ctx.beginPath(); ctx.ellipse(r() * w, r() * h, 10 + r() * 26, 6 + r() * 14, r() * 3, 0, 7); ctx.fill();
-    }
-  });
+  return blockTex('grass', 7, ['#55b34a', '#4da843', '#5fbe53', '#46a03d', '#66c559'], { accent: ['#ffe45e', '#ff8fb5', '#a6e86f', '#fff6d0'], accentChance: 0.022, speck: '#3a8f35', draw: (ctx, w, h) => {
+    // little tufts
+    ctx.fillStyle = '#3b9036';
+    for (let i = 0; i < 9; i++) { const x = (i * 7 + 3) % 32, y = (i * 11 + 5) % 32; ctx.fillRect(x, y, 1, 2); ctx.fillRect(x + 1, y + 2, 1, 1); }
+  } });
 }
 
 export function dirtTexture() {
-  return canvasTex('dirt', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#6a563e'; ctx.fillRect(0, 0, w, h);
-    const r = mulberry(21);
-    for (let i = 0; i < 3200; i++) {
-      const v = 70 + Math.floor(r() * 60);
-      ctx.fillStyle = `rgba(${v + 20},${v},${v - 25},${0.2 + r() * 0.35})`;
-      ctx.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 2);
-    }
-  });
+  return blockTex('dirt', 21, ['#b47c48', '#a87141', '#bf8852', '#9c683b', '#c9945f'], { speck: '#855834', accent: ['#7fae4a', '#8fbd58'], accentChance: 0.035 });
 }
 
 export function snowTexture() {
-  return canvasTex('snow', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#dfe8ef'; ctx.fillRect(0, 0, w, h);
-    const r = mulberry(31);
-    for (let i = 0; i < 2500; i++) {
-      const v = 205 + Math.floor(r() * 50);
-      ctx.fillStyle = `rgba(${v},${v + 4},${v + 10},0.5)`;
-      ctx.fillRect(r() * w, r() * h, 2 + r() * 4, 2 + r() * 4);
-    }
-    for (let i = 0; i < 8; i++) {
-      ctx.fillStyle = 'rgba(150,170,190,0.16)';
-      ctx.beginPath(); ctx.ellipse(r() * w, r() * h, 20 + r() * 40, 10 + r() * 20, r() * 3, 0, 7); ctx.fill();
-    }
-  });
+  return blockTex('snow', 31, ['#eef5ff', '#e3edfa', '#f8fbff', '#d8e6f6', '#e9f2fd'], { accent: ['#ffffff', '#c9ddf2'], accentChance: 0.06, speck: '#cfe0f4' });
 }
 
 // 4-lane highway texture. U runs across the road, V runs along it.
 export function highwayTexture() {
-  return canvasTex('highway', 512, 512, (ctx, w, h) => {
-    // asphalt base
-    ctx.fillStyle = '#34373d'; ctx.fillRect(0, 0, w, h);
+  return canvasTex('highway', 64, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#5b6474'; ctx.fillRect(0, 0, w, h);
     const r = mulberry(41);
-    for (let i = 0; i < 6000; i++) {
-      const v = 38 + Math.floor(r() * 40);
-      ctx.fillStyle = `rgba(${v},${v + 2},${v + 5},${0.2 + r() * 0.3})`;
-      ctx.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2);
-    }
-    // worn wheel tracks
-    for (const x of [0.14, 0.36, 0.64, 0.86]) {
-      ctx.fillStyle = 'rgba(20,21,24,0.25)'; ctx.fillRect(x * w - 26, 0, 22, h); ctx.fillRect(x * w + 6, 0, 22, h);
-    }
-    // edge lines
-    ctx.fillStyle = '#e8e6da'; ctx.fillRect(10, 0, 9, h); ctx.fillRect(w - 19, 0, 9, h);
-    // center double yellow
-    ctx.fillStyle = '#e0b23a'; ctx.fillRect(w / 2 - 9, 0, 6, h); ctx.fillRect(w / 2 + 3, 0, 6, h);
-    // lane dashes
-    ctx.fillStyle = '#e8e6da';
-    for (const x of [0.25, 0.75]) {
-      ctx.fillRect(x * w - 4, 40, 8, 220);
-    }
-    // cracks / patches
-    ctx.strokeStyle = 'rgba(15,16,18,0.55)'; ctx.lineWidth = 2;
-    for (let i = 0; i < 6; i++) {
-      ctx.beginPath(); let x = r() * w, y = r() * h; ctx.moveTo(x, y);
-      for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 30; y += (r() - 0.5) * 50; ctx.lineTo(x, y); }
-      ctx.stroke();
-    }
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { if (r() < 0.55) { ctx.fillStyle = r() < 0.5 ? '#545d6d' : '#677181'; ctx.fillRect(x, y, 2, 2); } }
+    for (const x of [0.14, 0.36, 0.64, 0.86]) { ctx.fillStyle = 'rgba(40,46,58,0.35)'; ctx.fillRect(x * w - 6, 0, 5, h); ctx.fillRect(x * w + 2, 0, 5, h); }
+    ctx.fillStyle = '#f4efe0'; ctx.fillRect(2, 0, 3, h); ctx.fillRect(w - 5, 0, 3, h);
+    ctx.fillStyle = '#ffd23f'; ctx.fillRect(w / 2 - 3, 0, 2, h); ctx.fillRect(w / 2 + 1, 0, 2, h);
+    ctx.fillStyle = '#f4efe0';
+    for (const x of [0.25, 0.75]) ctx.fillRect(Math.round(x * w) - 1, 10, 3, 30);
   });
 }
 
 // Two-lane road strip for exploration locations (V tileable).
 export function roadTexture() {
-  return canvasTex('roadstrip', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#393c42'; ctx.fillRect(0, 0, w, h);
+  return canvasTex('roadstrip', 32, 32, (ctx, w, h) => {
     const r = mulberry(51);
-    for (let i = 0; i < 2500; i++) {
-      const v = 42 + Math.floor(r() * 38);
-      ctx.fillStyle = `rgba(${v},${v + 2},${v + 4},0.3)`; ctx.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2);
+    ctx.fillStyle = '#5b6474'; ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = r();
+      if (k < 0.3) { ctx.fillStyle = k < 0.12 ? '#535c6c' : k < 0.22 ? '#636d7d' : '#687385'; ctx.fillRect(x, y, 1, 1); }
     }
-    ctx.fillStyle = '#e6e2d4'; ctx.fillRect(8, 0, 7, h); ctx.fillRect(w - 15, 0, 7, h);
-    ctx.fillStyle = '#e2b63c';
-    for (let y = 0; y < h; y += 128) ctx.fillRect(w / 2 - 4, y + 20, 8, 76);
+    ctx.fillStyle = '#f4efe0'; ctx.fillRect(1, 0, 2, h); ctx.fillRect(w - 3, 0, 2, h);
+    ctx.fillStyle = '#ffd23f';
+    for (let y = 0; y < h; y += 16) ctx.fillRect(w / 2 - 1, y + 3, 2, 10);
   });
 }
 
 export function sidewalkTexture() {
-  return canvasTex('sidewalk', 128, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#9a9b98'; ctx.fillRect(0, 0, w, h);
+  return canvasTex('sidewalk', 32, 32, (ctx, w, h) => {
     const r = mulberry(61);
-    for (let i = 0; i < 600; i++) { ctx.fillStyle = `rgba(${120 + r() * 50},${120 + r() * 50},${118 + r() * 50},0.25)`; ctx.fillRect(r() * w, r() * h, 2, 2); }
-    ctx.strokeStyle = 'rgba(60,60,64,0.5)'; ctx.lineWidth = 3;
-    ctx.strokeRect(0, 0, w, h); ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.stroke();
+    ctx.fillStyle = '#c9cbcc'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 70; i++) { ctx.fillStyle = r() < 0.5 ? '#bfc2c4' : '#d4d6d7'; ctx.fillRect(Math.floor(r() * 32), Math.floor(r() * 32), 1, 1); }
+    ctx.fillStyle = '#9ea3a8'; ctx.fillRect(0, 0, w, 2); ctx.fillRect(0, h - 2, w, 2); ctx.fillRect(15, 0, 2, h); ctx.fillRect(0, 15, w, 2);
   });
 }
 

@@ -10,10 +10,10 @@ import { grassTexture, roadTexture, glowTexture, moonTexture, asphaltTexture } f
 
 // Stylized "Fortnite sunset / Minecraft daylight" skies: saturated, bright, readable.
 const SKIES = {
-  dusk: { top: '#2b46b8', horizon: '#ff8a5c', sun: '#ffe680', sunDir: [-0.42, 0.14, -0.9], fog: '#7f6bb8', fogNear: 58, fogFar: 142, hemiSky: '#cfe0ff', hemiGround: '#7a6a8e', light: '#ffd49a', lightPos: [-24, 22, -30], lightInt: 3.1, amb: 0.8, exposure: 1.18, stars: 0.45 },
-  camp: { top: '#3a35a8', horizon: '#ff7a6e', sun: '#ffd98a', sunDir: [0.3, 0.1, -0.95], fog: '#8466a8', fogNear: 58, fogFar: 140, hemiSky: '#d4ccff', hemiGround: '#7e6582', light: '#ffb680', lightPos: [18, 20, -28], lightInt: 3.0, amb: 0.8, exposure: 1.18, stars: 0.65 },
-  border: { top: '#2f7de0', horizon: '#c9ecff', sun: '#ffffff', sunDir: [-0.18, 0.3, -0.94], fog: '#a8d2f5', fogNear: 70, fogFar: 168, hemiSky: '#eaf4ff', hemiGround: '#a8c490', light: '#fff7e0', lightPos: [22, 30, -20], lightInt: 3.0, amb: 0.95, exposure: 1.16, stars: 0.0 },
-  dawn: { top: '#3b4bb8', horizon: '#ffa45c', sun: '#ffe6a8', sunDir: [0.25, 0.1, -0.96], fog: '#8f78b8', fogNear: 60, fogFar: 148, hemiSky: '#d8d4ff', hemiGround: '#8e7488', light: '#ffe0b0', lightPos: [20, 22, -32], lightInt: 3.0, amb: 0.82, exposure: 1.16, stars: 0.4 },
+  dusk: { top: '#3a63cf', horizon: '#ffae63', sun: '#ffe680', sunDir: [-0.42, 0.14, -0.9], fog: '#b79ad8', fogNear: 74, fogFar: 178, hemiSky: '#d9e8ff', hemiGround: '#a892b8', light: '#ffe0b0', lightPos: [-24, 22, -30], lightInt: 3.2, amb: 1.0, exposure: 1.06, stars: 0.25 },
+  camp: { top: '#4a49c2', horizon: '#ff9273', sun: '#ffd98a', sunDir: [0.3, 0.1, -0.95], fog: '#b192cc', fogNear: 74, fogFar: 176, hemiSky: '#e2dcff', hemiGround: '#aa95b8', light: '#ffc690', lightPos: [18, 20, -28], lightInt: 3.1, amb: 1.0, exposure: 1.06, stars: 0.45 },
+  border: { top: '#3b8ee8', horizon: '#cfeeff', sun: '#ffffff', sunDir: [-0.18, 0.3, -0.94], fog: '#bfe0ff', fogNear: 84, fogFar: 200, hemiSky: '#f0f8ff', hemiGround: '#bcd6a6', light: '#fff7e0', lightPos: [22, 30, -20], lightInt: 3.2, amb: 1.1, exposure: 1.08, stars: 0.0 },
+  dawn: { top: '#4b5fd0', horizon: '#ffb56b', sun: '#ffe6a8', sunDir: [0.25, 0.1, -0.96], fog: '#b39cd2', fogNear: 76, fogFar: 182, hemiSky: '#e6e0ff', hemiGround: '#b49bb8', light: '#ffe6bc', lightPos: [20, 22, -32], lightInt: 3.1, amb: 1.0, exposure: 1.06, stars: 0.25 },
 };
 
 function buildSky(scene, cfg, radius = 300) {
@@ -51,7 +51,7 @@ function buildSky(scene, cfg, radius = 300) {
 }
 
 function setupLights(scene, cfg) {
-  const hemi = new THREE.HemisphereLight(new THREE.Color(cfg.hemiSky), new THREE.Color(cfg.hemiGround), 1.05); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight(new THREE.Color(cfg.hemiSky), new THREE.Color(cfg.hemiGround), 1.25); scene.add(hemi);
   const sun = new THREE.DirectionalLight(new THREE.Color(cfg.light), cfg.lightInt);
   sun.position.set(...cfg.lightPos); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -97,8 +97,8 @@ export class GameEngine {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 700);
@@ -228,7 +228,7 @@ export class GameEngine {
     scene.fog = new THREE.Fog(new THREE.Color(cfg.fog), cfg.fogNear, cfg.fogFar);
     buildSky(scene, cfg, 300); this.lights = setupLights(scene, cfg);
     this.renderer.toneMappingExposure = cfg.exposure;
-    this.camera.fov = 54; this.camera.updateProjectionMatrix();
+    this.camera.fov = 58; this.camera.updateProjectionMatrix();
     audio.setEngine(0, 0);
 
     const world = buildWorld(loc); scene.add(world.group);
@@ -238,8 +238,9 @@ export class GameEngine {
     this.entities = []; this.enemies = []; this.particles = []; this.tracers = []; this.floaters = [];
     this.projectiles = []; this.rings = []; this.flashes = [];
     this.squadHold = false; this.prompt = null; this.finished = false; this.over = false;
-    // Pulled-back stylized three-quarter camera (chunky characters, wide readable arena).
-    this.camYaw = 0; this.camPitch = 0.72; this.camDist = 11.5; this.shake = 0; this.hitStop = 0;
+    // Stylized storybook camera: low enough to show the sky + landmarks, pulled
+    // back enough to read the whole fight (blocky toy characters, Fortnite-like framing).
+    this.camYaw = 0; this.camPitch = 0.48; this.camDist = 12.5; this.shake = 0; this.hitStop = 0;
     this.spawnTimer = 2.5; this.spawnBudget = 0; this.siegeActive = false; this.siegeLeft = 0; this.exitOpen = true;
     this.waveT = 0; this.combatT = 0; this.lastHurtT = 0; this.defeatT = 0;
     this.aimPoint = new THREE.Vector3();
@@ -249,7 +250,7 @@ export class GameEngine {
     const humanCount = humans.length ? Math.max(...humans.map(c => c.playerIndex)) + 1 : 0;
     let aiSpawnIdx = 0;
     const start = world.playerStart;
-    const startOffsets = [[0, 0], [1.5, 0.6], [-1.5, 0.6], [0.7, 1.6], [-0.8, 1.7]];
+    const startOffsets = [[0, 0], [1.8, 0.55], [-1.8, 0.45], [0.7, 1.9], [-0.9, 1.9]];
     state.party.forEach((char, i) => {
       const isHuman = char.playerIndex >= 0 && char.playerIndex !== undefined && !char.isCompanion;
       const [ox, oz] = startOffsets[i % startOffsets.length];
@@ -503,7 +504,7 @@ export class GameEngine {
     const cam = inp ? inp.takeCamera() : { dx: 0, dy: 0, zoom: 0 };
     this.camYaw -= cam.dx * 0.006;
     this.camPitch = clamp(this.camPitch + cam.dy * 0.004, 0.3, 1.25);
-    this.camDist = clamp(this.camDist + cam.zoom * 0.8, 6.5, 19);
+    this.camDist = clamp(this.camDist + cam.zoom * 0.8, 6.5, 20);
     if (inp) inp.update(dt);
 
     const state = this.state, loc = this.loc, world = this.world, colliders = this.colliders;
@@ -570,8 +571,16 @@ export class GameEngine {
     if (!lead) return;
     const tx = lead.rig.group.position.x, tz = lead.rig.group.position.z;
     const yaw = this.camYaw, pitch = this.camPitch, dist = this.camDist;
-    const ox = Math.sin(yaw) * Math.cos(pitch) * dist, oz = Math.cos(yaw) * Math.cos(pitch) * dist, oy = Math.sin(pitch) * dist + 1.0;
-    const tx2 = tx + ox, ty2 = Math.max(1.0, oy + 0.9), tz2 = tz + oz;
+    // Look slightly ahead of the party (north by default) so storefronts,
+    // landmarks and incoming zombies sit in frame instead of empty foreground.
+    // Narrow portrait screens keep the party near the middle of the safe play area
+    // so touch controls do not cover the characters.
+    const narrow = this.camera.aspect < 0.85;
+    const ahead = narrow ? 1.0 : 4.0;
+    const effDist = dist + (narrow ? 2.4 : 0);
+    const fx = tx - Math.sin(yaw) * ahead, fz = tz - Math.cos(yaw) * ahead;
+    const ox = Math.sin(yaw) * Math.cos(pitch) * effDist, oz = Math.cos(yaw) * Math.cos(pitch) * effDist, oy = Math.sin(pitch) * effDist + 1.0;
+    const tx2 = fx + ox, ty2 = Math.max(1.0, oy + 0.9), tz2 = fz + oz;
     if (snap) { this.camera.position.set(tx2, ty2, tz2); }
     else {
       this.camera.position.x = damp(this.camera.position.x, tx2, 9, dt);
@@ -584,12 +593,12 @@ export class GameEngine {
       this.camera.position.y += (Math.random() - 0.5) * s * 0.5;
       this.camera.position.z += (Math.random() - 0.5) * s * 0.6;
     }
-    this.camera.lookAt(tx, 1.25, tz);
+    this.camera.lookAt(fx, narrow ? 1.35 : 1.15, fz);
     this.camera.updateMatrixWorld();
     if (this.lights && this.lights.sun) {
       const s = this.lights.sun;
-      s.target.position.set(tx, 0, tz);
-      s.position.set(tx + (s.userData.ox ?? (s.userData.ox = s.position.x)), s.userData.oy ?? (s.userData.oy = s.position.y), tz + (s.userData.oz ?? (s.userData.oz = s.position.z)));
+      s.target.position.set(fx, 0, fz);
+      s.position.set(fx + (s.userData.ox ?? (s.userData.ox = s.position.x)), s.userData.oy ?? (s.userData.oy = s.position.y), fz + (s.userData.oz ?? (s.userData.oz = s.position.z)));
     }
   }
 
@@ -1348,7 +1357,7 @@ export class GameEngine {
     const lights = setupLights(scene, cfg); this.lights = lights;
     // keep shadow frustum modest
     lights.sun.shadow.camera.left = -30; lights.sun.shadow.camera.right = 30; lights.sun.shadow.camera.top = 30; lights.sun.shadow.camera.bottom = -30; lights.sun.shadow.camera.updateProjectionMatrix();
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.08;
 
     // ground
     const gTex = grassTexture().clone(); gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping; gTex.repeat.set(30, 60); gTex.needsUpdate = true;
@@ -1535,23 +1544,30 @@ export class GameEngine {
 
 function settleEntityRig(rig, wid) { if (rig && rig.group) { if (wid) setRigWeapon(rig, wid); rig.group.userData.rig = rig; } }
 
-// Low-poly pine tree used in title & drive scenes.
+// Chunky voxel pine used in the title & drive scenes.
 let PINE_GEO = null;
 function makePine() {
   if (!PINE_GEO) {
     PINE_GEO = {
-      trunk: new THREE.CylinderGeometry(0.22, 0.34, 2.6, 6),
-      cone: new THREE.ConeGeometry(1.7, 4.2, 7),
-      matTrunk: new THREE.MeshStandardMaterial({ color: 0x4a3526, roughness: 1, flatShading: true }),
-      matLeaf: new THREE.MeshStandardMaterial({ color: 0x24493a, roughness: 0.95, flatShading: true }),
-      matLeaf2: new THREE.MeshStandardMaterial({ color: 0x2e5a44, roughness: 0.95, flatShading: true }),
+      trunk: new THREE.BoxGeometry(0.52, 2.6, 0.52),
+      slab: new THREE.BoxGeometry(1, 1, 1),
+      matTrunk: new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: 0.95 }),
+      matLeaf: new THREE.MeshStandardMaterial({ color: 0x3e9b4c, roughness: 0.9 }),
+      matLeaf2: new THREE.MeshStandardMaterial({ color: 0x4bb25a, roughness: 0.9 }),
+      matLeaf3: new THREE.MeshStandardMaterial({ color: 0x58bf63, roughness: 0.9 }),
     };
   }
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(PINE_GEO.trunk, PINE_GEO.matTrunk); trunk.position.y = 1.3; trunk.castShadow = true; g.add(trunk);
-  for (let i = 0; i < 3; i++) {
-    const c = new THREE.Mesh(PINE_GEO.cone, i % 2 ? PINE_GEO.matLeaf2 : PINE_GEO.matLeaf);
-    c.position.y = 3.4 + i * 1.55; c.scale.setScalar(1 - i * 0.22); c.rotation.y = i * 0.7; c.castShadow = true; g.add(c);
+  const slabs = [
+    [3.3, 1.7, 3.3, 3.15, PINE_GEO.matLeaf],
+    [2.4, 1.55, 2.4, 4.55, PINE_GEO.matLeaf2],
+    [1.55, 1.4, 1.55, 5.8, PINE_GEO.matLeaf3],
+  ];
+  for (let i = 0; i < slabs.length; i++) {
+    const [w, h, d, y, mat] = slabs[i];
+    const c = new THREE.Mesh(PINE_GEO.slab, mat);
+    c.position.y = y; c.scale.set(w, h, d); c.rotation.y = i * 0.24; c.castShadow = true; g.add(c);
   }
   return g;
 }
