@@ -14,6 +14,7 @@ const SKIES = {
   camp: { top: '#4a49c2', horizon: '#ff9273', sun: '#ffd98a', sunDir: [0.3, 0.1, -0.95], fog: '#b192cc', fogNear: 74, fogFar: 176, hemiSky: '#e2dcff', hemiGround: '#aa95b8', light: '#ffc690', lightPos: [18, 20, -28], lightInt: 3.1, amb: 1.0, exposure: 1.06, stars: 0.45 },
   border: { top: '#3b8ee8', horizon: '#cfeeff', sun: '#ffffff', sunDir: [-0.18, 0.3, -0.94], fog: '#bfe0ff', fogNear: 84, fogFar: 200, hemiSky: '#f0f8ff', hemiGround: '#bcd6a6', light: '#fff7e0', lightPos: [22, 30, -20], lightInt: 3.2, amb: 1.1, exposure: 1.08, stars: 0.0 },
   dawn: { top: '#4b5fd0', horizon: '#ffb56b', sun: '#ffe6a8', sunDir: [0.25, 0.1, -0.96], fog: '#b39cd2', fogNear: 76, fogFar: 182, hemiSky: '#e6e0ff', hemiGround: '#b49bb8', light: '#ffe6bc', lightPos: [20, 22, -32], lightInt: 3.1, amb: 1.0, exposure: 1.06, stars: 0.25 },
+  title: { top: '#03060f', horizon: '#0c1c33', sun: '#a8c8ff', sunDir: [0.42, 0.3, -0.86], fog: '#09111f', fogNear: 30, fogFar: 118, hemiSky: '#5877b8', hemiGround: '#0c101c', light: '#a9c4ff', lightPos: [20, 26, -26], lightInt: 2.0, amb: 0.55, exposure: 0.98, stars: 1.0 },
 };
 
 function buildSky(scene, cfg, radius = 300) {
@@ -155,9 +156,9 @@ export class GameEngine {
   // ------------------------------------------------------------ TITLE ----
   startTitle() {
     this.stop();
-    const cfg = SKIES.dusk;
+    const cfg = SKIES.title;
     const scene = new THREE.Scene(); this.scene = scene;
-    scene.fog = new THREE.Fog(new THREE.Color(cfg.fog), 34, 130);
+    scene.fog = new THREE.Fog(new THREE.Color(cfg.fog), cfg.fogNear, cfg.fogFar);
     buildSky(scene, cfg, 300); setupLights(scene, cfg);
     this.renderer.toneMappingExposure = cfg.exposure;
     this.camera.fov = 50; this.camera.updateProjectionMatrix();
@@ -188,10 +189,10 @@ export class GameEngine {
     });
     const dog = createDogRig({ look: DOG_LOOKS[0] }); dog.group.position.set(1.4, 0, 4.6); dog.group.rotation.y = Math.PI + 0.4; scene.add(dog.group);
     this.titleDog = dog;
-    // horde silhouettes in the distance
+    // horde silhouettes pressed close behind the title logo, like a night-time mob
     this.titleHorde = [];
-    for (let i = 0; i < 26; i++) {
-      const z = -14 - Math.random() * 34, x = (Math.random() - 0.5) * 22;
+    for (let i = 0; i < 40; i++) {
+      const z = -9 - Math.random() * 26, x = (Math.random() - 0.5) * 19;
       const zt = i % 6 === 0 ? 'runner' : 'shambler';
       const rig = createHumanoid({ zombie: true, zombieType: zt, look: { ...ZOMBIE_LOOKS[zt], skin: i % 2 ? '#5d7a55' : '#4d6650' }, eyeColor: 0xd8ff6a });
       rig.group.position.set(x, 0, z); rig.group.rotation.y = Math.random() * 0.6 - 0.3 + Math.PI;
@@ -477,7 +478,7 @@ export class GameEngine {
     if (this.titleHorde) this.titleHorde.forEach((rig, i) => {
       const p = rig.group.position;
       p.z += dt * (i % 6 === 0 ? 0.9 : 0.45);
-      if (p.z > 1.5) p.z = -46 - Math.random() * 8;
+      if (p.z > 1.5) p.z = -32 - Math.random() * 8;
       animateRig(rig, this.t + i, 1, { zombie: true, phase: this.t * 3 + i });
     });
   }

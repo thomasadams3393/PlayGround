@@ -15,20 +15,30 @@
 
       <div id="hud" class="hidden">
         <div class="hud-top">
-          <div class="objective-card" id="objective-card">
-            <div class="obj-kicker" id="obj-kicker">OBJECTIVE</div>
-            <div class="obj-title" id="obj-title">Loot &amp; survive</div>
-            <div class="obj-sub" id="obj-sub">Grab supplies, then get back to the car.</div>
+          <div class="hud-top-left">
+            <div class="drt-status" id="drt-status" title="Crew morale &amp; road to Canada">
+              <span class="drt-leaf"></span>
+              <span class="drt-face" id="drt-face">:3</span>
+              <span class="drt-day" id="drt-day">DAY 1 · 0 KM TO CANADA</span>
+            </div>
+            <div class="objective-card" id="objective-card">
+              <div class="obj-kicker" id="obj-kicker">OBJECTIVE</div>
+              <div class="obj-title" id="obj-title">Loot &amp; survive</div>
+              <div class="obj-sub" id="obj-sub">Grab supplies, then get back to the car.</div>
+            </div>
           </div>
           <div class="siege-banner hidden" id="siege-banner">
-            <div class="siege-label" id="siege-label">SIEGE</div>
+            <div class="siege-label" id="siege-label">SIEGE!</div>
             <div class="siege-time" id="siege-time">0:50</div>
             <div class="siege-sub" id="siege-sub">Survive until the timer runs out</div>
           </div>
           <div class="hud-right">
-            <div class="minimap-wrap">
-              <canvas id="minimap" width="176" height="176"></canvas>
-              <div class="minimap-label" id="minimap-label">LOCAL MAP</div>
+            <div class="hud-mini-row">
+              <div class="minimap-wrap">
+                <canvas id="minimap" width="176" height="176"></canvas>
+                <div class="minimap-label" id="minimap-label">LOCAL MAP</div>
+              </div>
+              <button class="drt-pause" id="hud-pause" type="button" aria-label="Pause game" title="Pause (ESC)"><span class="pause-bar"></span><span class="pause-bar"></span></button>
             </div>
             <div class="hud-supplies" id="hud-supplies"></div>
           </div>
@@ -60,6 +70,7 @@
       </div>
 
       <div id="drive-hud" class="hidden">
+        <button class="drt-pause drive-pause" id="drive-pause" type="button" aria-label="Pause drive" title="Pause (ESC)"><span class="pause-bar"></span><span class="pause-bar"></span></button>
         <div class="drive-top">
           <div class="drive-title" id="drive-title">ROAD TRIP</div>
           <div class="drive-dest" id="drive-dest">→ Next stop</div>

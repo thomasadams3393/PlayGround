@@ -49,6 +49,8 @@ let codexFrom = 'title';
 let lastTimer = '', lastExitOpen = null, promptKey = '';
 let stamBars = new Map();
 let mmCtx = null;
+let titleKeyHandler = null;
+let drtStatusKey = '';
 
 // ----------------------------------------------------------- BOOT ENGINE ---
 function boot() {
@@ -63,6 +65,8 @@ function boot() {
   input.bindButton($('drive-brake'), 'brake');
   input.bindButton($('drive-boost'), 'boost');
   mmCtx = $('minimap').getContext('2d');
+  $('hud-pause').onclick = (e) => { e.stopPropagation(); if (screen === 'explore') openPause(); };
+  $('drive-pause').onclick = (e) => { e.stopPropagation(); if (screen === 'drive') openPause(); };
 
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape') {
@@ -141,22 +145,31 @@ function showTitle() {
   engine.startTitle();
   audio.setMood('title', 1);
   const saved = G.hasSavedRun();
+  if (titleKeyHandler) { window.removeEventListener('keydown', titleKeyHandler); titleKeyHandler = null; }
+  const WRENCH = `<svg viewBox="0 0 48 48" shape-rendering="geometricPrecision" aria-hidden="true"><g transform="rotate(38 24 24)" stroke="#0a0616" stroke-width="2.4" stroke-linejoin="miter"><path d="M14 4h12v14h-4V10h-4v8h4v4H14z" fill="#d9d6ea"/><rect x="18" y="19" width="4" height="21" fill="#c5c1dc"/><rect x="19" y="20" width="1.5" height="19" fill="#f2f0ff" stroke="none"/><rect x="16" y="39" width="8" height="4" fill="#9c97bb"/></g></svg>`;
   overlay.innerHTML = `
   <div class="screen title-screen">
+    <div class="title-glow" aria-hidden="true"></div>
+    <div class="title-prop title-exit" aria-hidden="true">
+      <div class="exit-board"><span class="exit-word">EXIT</span><span class="exit-arrow">➜</span></div>
+      <div class="exit-posts"><i></i><i></i></div>
+    </div>
+    <div class="title-prop title-wrench" aria-hidden="true">${WRENCH}</div>
     <div class="title-center">
       <div class="logo" aria-label="Death Road North">
         <span class="logo-l1">DEATH ROAD</span>
-        <span class="logo-to">3D CO-OP APOCALYPSE</span>
         <span class="logo-l2">NORTH</span>
+        <span class="logo-to">3D CO-OP APOCALYPSE</span>
       </div>
       <div class="title-tag">ZOMBIE ROAD TRIP TO THE GREAT WHITE NORTH</div>
-      <nav class="title-menu">
-        <button class="btn primary title-btn" id="btn-new">START GAME</button>
-        ${saved ? '<button class="btn title-btn" id="btn-continue">CONTINUE RUN</button>' : ''}
-        <button class="btn title-btn" id="btn-maker">CUSTOM CHARACTERS</button>
-        <button class="btn title-btn" id="btn-codex">UNLOCKS &amp; CODEX</button>
-        <button class="btn title-btn" id="btn-how">HOW TO PLAY</button>
-        <button class="btn title-btn" id="btn-settings">SETTINGS</button>
+      <div class="title-premise">Scavenge supplies. Keep your crew alive. Outrun the horde to <b>CANADA</b>.</div>
+      <nav class="title-menu" aria-label="Main menu">
+        <button class="btn title-btn hl" id="btn-new" type="button"><span class="skull"></span><span class="tlabel">START GAME</span><span class="skull"></span></button>
+        ${saved ? '<button class="btn title-btn" id="btn-continue" type="button"><span class="skull"></span><span class="tlabel">CONTINUE RUN</span><span class="skull"></span></button>' : ''}
+        <button class="btn title-btn" id="btn-maker" type="button"><span class="skull"></span><span class="tlabel">CUSTOM CHARACTERS</span><span class="skull"></span></button>
+        <button class="btn title-btn" id="btn-codex" type="button"><span class="skull"></span><span class="tlabel">UNLOCKS &amp; CODEX</span><span class="skull"></span></button>
+        <button class="btn title-btn" id="btn-how" type="button"><span class="skull"></span><span class="tlabel">HOW TO PLAY</span><span class="skull"></span></button>
+        <button class="btn title-btn" id="btn-settings" type="button"><span class="skull"></span><span class="tlabel">SETTINGS</span><span class="skull"></span></button>
       </nav>
       <div class="title-stats">
         <div class="stat-chip"><div class="v">${meta.bestScore || 0}</div><div class="k">BEST</div></div>
@@ -166,6 +179,7 @@ function showTitle() {
         <div class="stat-chip"><div class="v">${Math.round(meta.bestDistance || 0)}<small>km</small></div><div class="k">FURTHEST</div></div>
       </div>
     </div>
+    <div class="title-credit" aria-hidden="true">CO-OP ROAD TRIP SURVIVAL · 1–4 SURVIVORS</div>
     <div class="title-hint">P1 WASD + MOUSE · P2 ARROWS + , . / · P3-P4 GAMEPADS · TOUCH ON MOBILE</div>
   </div>`;
   $('btn-new').onclick = () => { ensureAudio(); showSetup(); };
@@ -174,6 +188,24 @@ function showTitle() {
   $('btn-codex').onclick = () => { codexFrom = 'title'; showCodex('perks'); };
   $('btn-how').onclick = () => { codexFrom = 'title'; showCodex('how'); };
   $('btn-settings').onclick = () => openSettings();
+  // Reference-style menu: move the gold brackets + skulls with pointer, focus or arrow keys.
+  const titleBtns = [...overlay.querySelectorAll('.title-btn')];
+  let titleIdx = 0;
+  const markTitle = (i) => {
+    titleIdx = (i + titleBtns.length) % titleBtns.length;
+    titleBtns.forEach((b, j) => b.classList.toggle('hl', j === titleIdx));
+  };
+  titleBtns.forEach((b, i) => {
+    b.addEventListener('mouseenter', () => markTitle(i));
+    b.addEventListener('focus', () => markTitle(i));
+  });
+  titleKeyHandler = (e) => {
+    if (screen !== 'title') return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); markTitle(titleIdx + 1); titleBtns[titleIdx].focus({ preventScroll: true }); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); markTitle(titleIdx - 1); titleBtns[titleIdx].focus({ preventScroll: true }); }
+    else if (e.key === 'Enter' && !document.activeElement?.classList?.contains('title-btn')) { e.preventDefault(); titleBtns[titleIdx]?.click(); }
+  };
+  window.addEventListener('keydown', titleKeyHandler);
 }
 function closeHudExtras() { $('toasts').innerHTML = ''; $('float-layer').innerHTML = ''; }
 
@@ -578,7 +610,7 @@ function renderSetup() {
   const diffLocked = (d) => !G.difficultyAvailable(meta, d.id);
   root.innerHTML = `
     <div class="topbar">
-      <div><h1>BUILD YOUR CREW</h1><div class="sub">Local co-op · up to 4 survivors · one keyboard + gamepads</div></div>
+      <div><h1>BUILD YOUR CREW</h1><div class="sub">Escape the horde · drive to Canada · up to 4 local survivors</div></div>
       <div class="spacer"></div>
       <button class="btn small ghost" id="setup-back">← Back</button>
     </div>
@@ -895,8 +927,11 @@ function partyCardHtml(c, showStam) {
   const weapon = c.isDog ? 'Bite' : (D.WEAPONS[c.melee?.id || 'fists']?.name || 'Fists') + (c.gun ? ` · ${D.WEAPONS[c.gun.id]?.name || 'Gun'}` : '');
   const sub = c.isDog ? 'Loyal hound' : `${D.PERKS.find(p => p.id === c.perk)?.name || 'Survivor'}${c.trait ? ` · ${D.TRAITS.find(t => t.id === c.trait)?.name || ''}` : ''}`;
   const col = c.isCompanion || c.isDog ? '#9aa5b8' : P_COLORS[c.playerIndex % 4];
+  const portrait = c.isDog
+    ? '<div class="pport pp-dog" aria-hidden="true">🐕</div>'
+    : `<div class="pport" aria-hidden="true">${pixelAvatarHtml(l, 'hud')}</div>`;
   return `<div class="pcard ${c.alive === false ? 'dead' : ''}" style="border-left:3px solid ${col}">
-    <div class="padge" style="background:linear-gradient(135deg, ${esc(l.shirtColor || '#c0392b')} 0 52%, ${esc(l.pantsColor || '#27364d')} 52% 100%)">${c.isDog ? '🐕' : esc((c.name || '?').slice(0, 1).toUpperCase())}</div>
+    ${portrait}
     <div class="pinfo">
       <div class="pname">${esc(c.name)} ${tagHtml(c)}</div>
       <div class="hearts">${hearts}</div>
@@ -1125,9 +1160,10 @@ function enterExplore() {
   $('obj-kicker').textContent = info.kicker; $('obj-title').textContent = info.title; $('obj-sub').textContent = info.sub;
   const siege = loc.objective === 'siege' || loc.objective === 'border';
   $('siege-banner').classList.toggle('hidden', !siege);
-  if (siege) { $('siege-label').textContent = loc.objective === 'border' ? 'FINAL HORDE' : 'SIEGE'; $('siege-sub').textContent = loc.type === 'border' ? 'Hold the border until the barrier lifts' : 'Survive until the timer runs out'; $('siege-time').textContent = `0:${String(Math.floor(loc.siegeTime || 50)).padStart(2, '0')}`; }
+  if (siege) { $('siege-label').textContent = loc.objective === 'border' ? 'FINAL HORDE!' : 'SIEGE!'; $('siege-sub').textContent = loc.type === 'border' ? 'Hold the border until the barrier lifts' : 'Survive until the timer runs out'; $('siege-time').textContent = `0:${String(Math.floor(loc.siegeTime || 50)).padStart(2, '0')}`; }
   $('prompt').classList.add('hidden');
   renderPartyHud();
+  updateDrtStatus(true);
   audio.setMood(siege ? 'horde' : 'explore', loc.objective === 'border' ? 1.4 : siege ? 1.15 : 1);
   engine.startExplore(state, loc, exploreHooks);
   if (loc.type !== 'start' && !siege) toast(`${loc.title} — ${info.sub}`, 'info');
@@ -1186,8 +1222,25 @@ function closeTrade() {
   if (screen === 'explore') { engine.setPaused(false); input.resetTransient(); }
 }
 
+function updateDrtStatus(force = false) {
+  if (!state) return;
+  const m = Number(state.morale) || 0;
+  const face = m >= 4 ? ':3' : m >= 2.5 ? ':|' : ':(';
+  const km = Math.max(0, Math.round((state.totalKm || 0) - (state.km || 0)));
+  const day = `DAY ${state.day || 1} · ${km} KM TO CANADA`;
+  const key = `${face}|${day}`;
+  if (!force && key === drtStatusKey) return;
+  drtStatusKey = key;
+  const f = $('drt-face'), d = $('drt-day'), box = $('drt-status');
+  if (f) f.textContent = face;
+  if (d) d.textContent = day;
+  if (box) { box.classList.toggle('mid', m >= 2.5 && m < 4); box.classList.toggle('low', m < 2.5); }
+}
+
 function onExploreFrame() {
   if (screen !== 'explore' || !engine) return;
+  // reference-style top-left morale / distance tag
+  updateDrtStatus();
   // prompt
   const pr = engine.prompt;
   const key = pr ? `${pr.type}|${pr.label}|${pr.locked ? 1 : 0}|${pr.playerIndex ?? 0}` : '';

@@ -201,7 +201,7 @@ export class AudioEngine {
   scheduleStep(step, t) {
     const mood = this.mood;
     if (mood === 'none') return;
-    const intensity = this.intensity;
+    const intensity = Math.max(0, Math.min(3, Math.floor(Number(this.intensity) || 0)));
     const bar = Math.floor(step / 16);
     const s = step % 16;
     // Chord progressions (MIDI roots) and qualities
