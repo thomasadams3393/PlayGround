@@ -11,7 +11,11 @@ function canvasTex(key, w, h, draw, opts = {}) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = opts.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
   t.wrapT = opts.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
-  t.anisotropy = opts.aniso ?? 4;
+  // Chunky pixel-art sampling: no bilinear smoothing on any procedural texture.
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = opts.mip ? THREE.NearestMipmapLinearFilter : THREE.NearestFilter;
+  t.generateMipmaps = !!opts.mip;
+  t.anisotropy = 1;
   if (opts.repeat) t.repeat.set(opts.repeat[0], opts.repeat[1]);
   t.needsUpdate = true;
   cache.set(key, t);

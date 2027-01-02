@@ -18,13 +18,17 @@ function reg(rig, ...mats) { for (const m of mats) { if (!m) continue; m.userDat
 let G = null;
 function geo() {
   if (G) return G;
+  // Blocky voxel-style primitives: everything is chunky cubes so survivors and zombies
+  // read like Minecraft/Fortnite toys instead of rounded low-poly figures.
   G = {
-    head: new THREE.SphereGeometry(0.2, 10, 8),
-    eye: new THREE.SphereGeometry(0.028, 6, 5),
-    torso: new THREE.CapsuleGeometry(0.22, 0.36, 4, 10),
-    arm: new THREE.CapsuleGeometry(0.085, 0.42, 3, 8),
-    leg: new THREE.CapsuleGeometry(0.11, 0.5, 3, 8),
-    capHair: new THREE.SphereGeometry(0.212, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    head: new THREE.BoxGeometry(0.42, 0.42, 0.4),
+    eye: new THREE.BoxGeometry(0.062, 0.07, 0.035),
+    torso: new THREE.BoxGeometry(0.5, 0.62, 0.32),
+    arm: new THREE.BoxGeometry(0.2, 0.56, 0.2),
+    leg: new THREE.BoxGeometry(0.24, 0.62, 0.24),
+    capHair: new THREE.BoxGeometry(0.45, 0.15, 0.44).translate(0, 0.19, 0),
+    hand: new THREE.BoxGeometry(0.21, 0.19, 0.21),
+    bun: new THREE.BoxGeometry(0.2, 0.2, 0.2),
   };
   return G;
 }
@@ -38,8 +42,8 @@ function buildHair(headGroup, style, color, rig) {
     case 'spiky': {
       const h = add(new THREE.Mesh(g.capHair, m), 0, 0.03, -0.012); h.scale.set(1.02, 0.95, 1.03);
       for (let i = 0; i < 4; i++) {
-        const cone = add(new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.17, 5), m), -0.1 + i * 0.067, 0.23 + (i % 2) * 0.02, 0.02 - (i % 2) * 0.06);
-        cone.rotation.x = -0.25;
+        const spike = add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.17, 0.12), m), -0.15 + i * 0.1, 0.31 + (i % 2) * 0.03, -0.08 + (i % 2) * 0.1);
+        spike.rotation.x = -0.22;
       }
       break;
     }
@@ -51,17 +55,17 @@ function buildHair(headGroup, style, color, rig) {
       break;
     }
     case 'mohawk': {
-      const h = add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.17, 0.4), m), 0, 0.21, -0.02);
-      for (let i = 0; i < 3; i++) add(new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 4), m), 0, 0.3, -0.15 + i * 0.13);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.42), m), 0, 0.26, -0.02);
+      for (let i = 0; i < 3; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.3, 0.09), m), 0, 0.3, -0.15 + i * 0.13);
       break;
     }
     case 'bun': {
       const h = add(new THREE.Mesh(g.capHair, m), 0, 0.03, -0.012); h.scale.set(1.02, 0.95, 1.03);
-      add(new THREE.Mesh(new THREE.SphereGeometry(0.105, 8, 6), m), 0, 0.22, -0.12);
+      add(new THREE.Mesh(g.bun, m), 0, 0.25, -0.13);
       break;
     }
     case 'afro': {
-      const h = add(new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), m), 0, 0.14, -0.07); h.scale.set(1, 0.86, 1);
+      const h = add(new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.5, 0.56), m), 0, 0.13, -0.03);
       break;
     }
     case 'cap': {
@@ -71,9 +75,9 @@ function buildHair(headGroup, style, color, rig) {
       break;
     }
     case 'beanie': {
-      const h = add(new THREE.Mesh(new THREE.SphereGeometry(0.218, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.6), m), 0, 0.035, 0); h.scale.set(1.02, 1.15, 1.03);
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.07, 10), m), 0, 0.08, 0);
-      add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 7, 5), m), 0, 0.3, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.19, 0.455), m), 0, 0.16, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.08, 0.465), m), 0, 0.085, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.13), m), 0, 0.32, 0);
       break;
     }
     default: break; // bald
@@ -86,18 +90,16 @@ function buildAccessory(rig, headGroup, bodyGroup, acc, accent, opts) {
   const accM = reg(rig, stdMat(accent, { rough: 0.7 }));
   switch (acc) {
     case 'glasses': {
-      const geoRing = new THREE.TorusGeometry(0.058, 0.012, 6, 12);
-      add(headGroup, new THREE.Mesh(geoRing, dark), -0.078, 0.032, 0.192);
-      add(headGroup, new THREE.Mesh(geoRing, dark), 0.078, 0.032, 0.192);
-      add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.016, 0.016), dark), 0, 0.035, 0.2);
-      add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.2), dark), -0.145, 0.035, 0.1);
-      add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.2), dark), 0.145, 0.035, 0.1);
+      for (const sx of [-0.095, 0.095]) add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.11, 0.025), dark), sx, 0.045, 0.208);
+      add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.025, 0.025), dark), 0, 0.05, 0.208);
+      add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.2), dark), -0.18, 0.05, 0.11);
+      add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.2), dark), 0.18, 0.05, 0.11);
       break;
     }
     case 'sunglasses': {
-      add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.075, 0.035), dark), 0, 0.035, 0.188);
-      add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.2), dark), -0.14, 0.04, 0.1);
-      add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.2), dark), 0.14, 0.04, 0.1);
+      add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.035), dark), 0, 0.05, 0.205);
+      add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.2), dark), -0.185, 0.055, 0.11);
+      add(headGroup, new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.2), dark), 0.185, 0.055, 0.11);
       break;
     }
     case 'headband': {
@@ -184,31 +186,31 @@ export function createHumanoid(opts = {}) {
     if (ztype === 'brute') { torso.scale.set(1.5, 1.05, 1.0); headMesh.scale.set(0.92, 0.92, 0.92); }
     // glowing eyes
     const eyeMat = reg(rig, stdMat(0x111111, { emissive: opts.eyeColor ?? 0xd8ff6a, emissiveIntensity: 2.2, rough: 0.4 }));
-    for (const sx of [-0.072, 0.072]) { const e = new THREE.Mesh(g.eye, eyeMat); e.position.set(sx, 0.035, 0.178); head.add(e); }
+    for (const sx of [-0.095, 0.095]) { const e = new THREE.Mesh(g.eye, eyeMat); e.position.set(sx, 0.04, 0.196); head.add(e); }
     // gaping mouth
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.055 + (ztype === 'runner' ? 0.04 : 0), 0.04), reg(rig, stdMat(0x1c1210, { rough: 0.9 })));
-    mouth.position.set(0, -0.1, 0.178); head.add(mouth);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06 + (ztype === 'runner' ? 0.05 : 0), 0.04), reg(rig, stdMat(0x1c1210, { rough: 0.9 })));
+    mouth.position.set(0, -0.1, 0.198); head.add(mouth);
     // wounds / torn shirt patch
     const patch = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.04), reg(rig, stdMat(0x3d2f2a, { rough: 1 })));
-    patch.position.set(ztype === 'brute' ? 0.16 : -0.1, 1.12, 0.17); patch.rotation.z = 0.4; body.add(patch);
+    patch.position.set(ztype === 'brute' ? 0.16 : -0.1, 1.12, 0.165); patch.rotation.z = 0.4; body.add(patch);
     if (ztype === 'runner') { head.rotation.x = -0.15; }
     if (ztype === 'brute') { rig.parts.bulk = true; }
   } else if (robot) {
     // eyes
     const eyeMat = reg(rig, stdMat(0x111111, { emissive: 0x54e6ff, emissiveIntensity: 2.2, rough: 0.3 }));
-    for (const sx of [-0.075, 0.075]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.035, 0.03), eyeMat); e.position.set(sx, 0.03, 0.185); head.add(e); }
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.03), reg(rig, stdMat(0x1c2026))); mouth.position.set(0, -0.08, 0.188); head.add(mouth);
+    for (const sx of [-0.095, 0.095]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.045, 0.03), eyeMat); e.position.set(sx, 0.04, 0.196); head.add(e); }
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.04, 0.03), reg(rig, stdMat(0x1c2026))); mouth.position.set(0, -0.085, 0.196); head.add(mouth);
     const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 5), reg(rig, stdMat(0x8393a0, { metal: 0.8, rough: 0.4 }))); antenna.position.set(0.08, 0.3, 0); head.add(antenna);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 5), eyeMat); tip.position.set(0.08, 0.43, 0); head.add(tip);
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.03), eyeMat); chest.position.set(0, 1.24, 0.185); body.add(chest);
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), eyeMat); tip.position.set(0.08, 0.43, 0); head.add(tip);
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.03), eyeMat); chest.position.set(0, 1.24, 0.17); body.add(chest);
     // ear bolts
     for (const sx of [-0.2, 0.2]) { const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 6), reg(rig, stdMat(0x6f7c88, { metal: 0.8, rough: 0.4 }))); bolt.rotation.z = Math.PI / 2; bolt.position.set(sx, 1.66, 0); root.add(bolt); }
   } else {
     // human face
-    for (const sx of [-0.072, 0.072]) { const e = new THREE.Mesh(g.eye, reg(rig, stdMat(0x1a1714, { rough: 0.35 }))); e.position.set(sx, 0.032, 0.176); e.scale.set(1, 1.15, 0.6); head.add(e); }
+    for (const sx of [-0.095, 0.095]) { const e = new THREE.Mesh(g.eye, reg(rig, stdMat(0x1a1714, { rough: 0.35 }))); e.position.set(sx, 0.045, 0.19); e.scale.set(1, 1.1, 0.8); head.add(e); }
     // nose
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.055, 0.05), skinMat); nose.position.set(0, -0.02, 0.2); head.add(nose);
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.018, 0.02), reg(rig, stdMat(0x6e3a30, { rough: 0.8 }))); mouth.position.set(0, -0.1, 0.185); head.add(mouth);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.06), skinMat); nose.position.set(0, -0.03, 0.195); head.add(nose);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.02), reg(rig, stdMat(0x6e3a30, { rough: 0.8 }))); mouth.position.set(0, -0.105, 0.196); head.add(mouth);
     buildHair(head, look.hairStyle || 'short', look.hairColor || '#3b2416', rig);
   }
   if (!zombie) buildAccessory(rig, head, body, look.accessory || 'none', look.accent || '#e0b23a', opts);
@@ -220,8 +222,8 @@ export function createHumanoid(opts = {}) {
   const sleeveR = new THREE.Mesh(g.arm, shirtMat); sleeveR.position.y = -0.27; sleeveR.scale.set(0.9, 0.6, 0.9); armR.add(sleeveR);
   const foreL = new THREE.Mesh(g.arm, skinMat); foreL.position.y = -0.32; foreL.scale.set(1, 0.72, 1); armL.add(foreL);
   const foreR = new THREE.Mesh(g.arm, skinMat); foreR.position.y = -0.32; foreR.scale.set(1, 0.72, 1); armR.add(foreR);
-  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.1, 7, 6), skinMat); handL.position.y = -0.56; armL.add(handL);
-  const handR = new THREE.Mesh(new THREE.SphereGeometry(0.1, 7, 6), skinMat); handR.position.y = -0.56; armR.add(handR);
+  const handL = new THREE.Mesh(g.hand, skinMat); handL.position.y = -0.56; armL.add(handL);
+  const handR = new THREE.Mesh(g.hand, skinMat); handR.position.y = -0.56; armR.add(handR);
   rig.parts.armL = armL; rig.parts.armR = armR;
   // weapon mount in right hand
   const mount = new THREE.Group(); mount.position.set(0, -0.58, 0.02); mount.rotation.x = Math.PI / 2; armR.add(mount);
@@ -239,6 +241,7 @@ export function createHumanoid(opts = {}) {
   if (ztype === 'brute') { root.scale.set(1.42, 1.42, 1.42); }
   else if (ztype === 'runner') { root.scale.set(0.9, 0.96, 0.9); }
   else if (opts.scale) root.scale.setScalar(opts.scale);
+  else if (!zombie && look.size) root.scale.setScalar(Math.max(0.85, Math.min(1.15, Number(look.size) || 1)));
 
   root.userData.rig = rig;
   return rig;

@@ -2,7 +2,8 @@
 import {
   SKILLS, PERSONALITY, PERKS, TRAITS, WEAPONS, MELEE_IDS, GUN_IDS, CARS, ZOMBIES, LOCATIONS,
   LAYER_POOLS, DIFFICULTIES, ROAD_EVENTS, RARE_CHARACTERS, DOG_NAMES, DOG_LOOKS,
-  KITS, AMMO_LABELS, PERK_XP_LEVELS, randomLook, randomName, allEventsForState,
+  KITS, AMMO_LABELS, PERK_XP_LEVELS, THROWABLES, THROWABLE_IDS, COSMETICS, SECRET_UNLOCKS,
+  LOCKED_LOOKS, LOOKS, ZOMBO_NPCS, randomLook, randomName, allEventsForState,
 } from './data.js';
 import {
   makeRng, srand, srange, srint, spick, schance, clamp, uid, pick, chance, shuffle, hashStr,
@@ -28,10 +29,11 @@ function storeDel(key) {
 // ------------------------------------------------------------------ META ----
 export function defaultMeta() {
   return {
-    version: 2, zombo: 0, unlocked: PERKS.filter(p => p.default).map(p => p.id),
+    version: 3, zombo: 0, unlocked: PERKS.filter(p => p.default).map(p => p.id),
+    unlockedTraits: [], cosmetics: [], secrets: [], modeUnlocks: [], npcGifts: {},
     perkXp: {}, customChars: [], wins: 0, runs: 0, bestScore: 0, bestDistance: 0, totalKills: 0,
-    difficultyCleared: [], hellUnlocked: false, seenTutorial: false,
-    settings: { music: 0.55, sfx: 0.7, quality: 'auto' },
+    difficultyCleared: [], hellUnlocked: false, nightmareUnlocked: false, seenTutorial: false,
+    settings: { music: 0.55, sfx: 0.7, muted: false, quality: 'auto', shake: 1, blood: true, scale: 1 },
   };
 }
 
@@ -42,7 +44,13 @@ export function loadMeta() {
     const m = { ...defaultMeta(), ...JSON.parse(raw) };
     m.unlocked = Array.from(new Set([...PERKS.filter(p => p.default).map(p => p.id), ...(m.unlocked || [])]));
     m.settings = { ...defaultMeta().settings, ...(m.settings || {}) };
-    if (!Array.isArray(m.customChars)) m.customChars = [];
+    for (const k of ['unlockedTraits', 'cosmetics', 'secrets', 'modeUnlocks', 'customChars', 'difficultyCleared']) {
+      if (!Array.isArray(m[k])) m[k] = [];
+    }
+    if (!m.npcGifts || typeof m.npcGifts !== 'object') m.npcGifts = {};
+    if (!m.perkXp || typeof m.perkXp !== 'object') m.perkXp = {};
+    if (m.hellUnlocked && !m.modeUnlocks.includes('hell')) m.modeUnlocks.push('hell');
+    if (m.nightmareUnlocked && !m.modeUnlocks.includes('nightmare')) m.modeUnlocks.push('nightmare');
     return m;
   } catch { return defaultMeta(); }
 }
@@ -104,10 +112,15 @@ export function createCharacter(cfg, meta, opts = {}) {
     return c;
   }
 
-  // Trait first (sets personality stats / flags)
+  // Rare characters can carry a fixed personality profile.
+  if (cfg.persona) for (const s of PERSONALITY) c.stats[s] = cfg.persona[s] ?? c.stats[s];
+
+  // Trait first (sets personality stats / flags). Locked traits fall back to Practical.
   if (c.trait) {
-    const t = traitById(c.trait);
+    let t = traitById(c.trait);
+    if (t && t.cost && !(meta?.unlockedTraits || []).includes(t.id)) t = traitById('practical');
     if (t) {
+      c.trait = t.id;
       if (t.set) for (const [k, v] of Object.entries(t.set)) c.stats[k] = v;
       if (t.add) for (const [k, v] of Object.entries(t.add)) c.stats[k] = (c.stats[k] ?? 0) + v;
       if (t.flags) Object.assign(c.flags, t.flags);
@@ -180,7 +193,51 @@ export function makeCustomCharConfig(base = {}) {
   };
 }
 
+// Save / update a custom survivor in the profile (used by the Character Maker).
+export function saveCustomChar(meta, cfg, id) {
+  meta.customChars = meta.customChars || [];
+  const name = String(cfg.name || 'Survivor').trim().slice(0, 22) || 'Survivor';
+  const rawTrait = traitById(cfg.trait);
+  const trait = rawTrait && traitAvailable(meta, rawTrait) ? rawTrait.id : 'practical';
+  const perkId = PERKS.some(p => p.id === cfg.perk) ? cfg.perk : 'athlete';
+  const look = { ...(cfg.look || {}) };
+  look.size = Math.max(0.88, Math.min(1.12, Number(look.size) || 1));
+  look.accent = look.accent || '#e0b23a';
+  const entry = {
+    id: id || uid('cc'), name, look, stats: { ...(cfg.stats || {}) },
+    perk: perkId, trait, kit: cfg.kit || 'bat', savedAt: Date.now(),
+  };
+  const idx = meta.customChars.findIndex(c => c.id === entry.id);
+  if (idx >= 0) meta.customChars[idx] = entry;
+  else {
+    if (meta.customChars.length >= 12) meta.customChars.shift();
+    meta.customChars.push(entry);
+  }
+  return entry;
+}
+export function deleteCustomChar(meta, id) {
+  const before = (meta.customChars || []).length;
+  meta.customChars = (meta.customChars || []).filter(c => c.id !== id);
+  return meta.customChars.length < before;
+}
+
+export function traitAvailable(meta, t) { return !t.cost || (meta?.unlockedTraits || []).includes(t.id); }
+export function cosmeticAvailable(meta, kind, id) {
+  const cost = LOCKED_LOOKS[kind]?.[id];
+  return !cost || (meta?.cosmetics || []).includes(id);
+}
+// Combat/support skill pools used by the Character Maker (arrays filtered by unlocks).
+export function availableLooks(meta, kind) {
+  return LOOKS[kind].filter(id => cosmeticAvailable(meta, kind, id));
+}
+
 export function randomSurvivorConfig(rng, meta, opts = {}) {
+  const customs = (meta?.customChars || []).filter(c => !(opts.excludeCustom || []).includes(c.id));
+  // Familiar Characters: saved custom survivors show up as recruits and strangers.
+  if (customs.length && opts.familiar && rng() < opts.familiar) {
+    const c = customs[Math.floor(rng() * customs.length) % customs.length];
+    return { name: c.name, look: { ...c.look }, stats: { ...c.stats }, perk: c.perk, trait: c.trait, kit: c.kit, customId: c.id };
+  }
   // Rare characters
   if (opts.rare && rng() < opts.rare) {
     const pool = RARE_CHARACTERS.filter(r => !(opts.exclude || []).includes(r.id));
@@ -242,29 +299,61 @@ export function hasTrait(state, traitId) { return state.party.some(c => c.alive 
 export function hasFlag(state, flag) { return state.party.some(c => c.alive && c.flags?.[flag]); }
 
 // ------------------------------------------------------------- NEW RUN ----
+export function partyCap(state) {
+  if (state?.maxParty) return Math.max(1, Math.min(4, state.maxParty));
+  const seats = CARS[state?.car?.type]?.seats || 4;
+  const humans = (state?.party || []).filter(c => c && !c.isCompanion && c.playerIndex >= 0).length;
+  return Math.max(humans, Math.min(4, seats));
+}
+
 export function newRun({ difficulty = 'normal', players = [], addCompanion = true, carId = 'sedan', meta, seed, companionCfg = null } = {}) {
   const diff = difficultyById(difficulty);
+  const seeds = meta?.secrets || [];
   const seedNum = (seed ?? Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+  const carKey = carId in CARS ? carId : 'sedan';
+  const carDef = CARS[carKey];
   const state = {
-    version: 2, id: uid('run'), difficulty: diff.id, seed: seedNum, rngState: (seedNum ^ 0x5bd1e995) >>> 0 || 1,
+    version: 3, id: uid('run'), difficulty: diff.id, seed: seedNum, rngState: (seedNum ^ 0x5bd1e995) >>> 0 || 1,
     day: 1, km: 0, totalKm: 4300, morale: 4,
     supplies: { food: diff.foodStart, gas: diff.gasStart, med: 1, money: 20, parts: 0, ammoPistol: 0, ammoRifle: 0, shells: 0 },
-    car: { type: carId in CARS ? carId : 'sedan', durability: CARS[carId in CARS ? carId : 'sedan'].durability, maxDurability: CARS[carId in CARS ? carId : 'sedan'].durability, broken: false },
+    throwables: { grenade: 0, molotov: 1, pipebomb: 0, throwing_axe: 0 },
+    car: { type: carKey, durability: carDef.durability, maxDurability: carDef.durability, broken: false },
+    maxParty: Math.min(4, carDef.seats || 4),
     party: [], kills: 0, bonusZombo: 0, nodesCleared: 0, siegesWon: 0, recruits: 0,
     route: null, edges: [], currentNodeId: 'n0_0', pending: null, seenEvents: [], log: [], perkUse: {}, stats: { damageTaken: 0, looted: 0, distanceWalked: 0, eventsResolved: 0 },
     finished: false, victory: false, endingReason: null,
   };
   const rng = makeRng(seedNum);
+  // Secret unlocks from Zombo Town
+  if (seeds.includes('roadside_toolkit')) state.supplies.parts += 2;
+  if (seeds.includes('maple_stash')) { state.supplies.food += 10; state.supplies.gas += 15; }
+  if (seeds.includes('lucky_coin')) state.supplies.money += 20;
+  // Trunk space: roomier cars carry extra rations at the start.
+  state.supplies.food += Math.floor((carDef.storage || 6) / 3);
   // Human players
   for (let i = 0; i < players.length; i++) {
-    const char = createCharacter(players[i], meta, { playerIndex: i, id: uid('ch') });
+    const char = createCharacter(players[i], meta, { playerIndex: i, id: uid('ch'), custom: !!players[i].customId });
+    if (players[i].customId) char.customId = players[i].customId;
     state.party.push(char);
   }
   // AI companion for solo runs (or explicit)
   if ((players.length === 1 && addCompanion) || companionCfg) {
-    const cfg = companionCfg || randomSurvivorConfig(rng, meta, { quality: 1.05 });
-    const comp = createCharacter(cfg, meta, { id: uid('ch') });
+    let cfg = companionCfg;
+    if (!cfg) {
+      const customs = meta?.customChars || [];
+      const useFamiliar = diff.familiarMul >= 0.5 && customs.length > 0;
+      cfg = useFamiliar
+        ? randomSurvivorConfig(rng, meta, { quality: 1.05, familiar: 1 })
+        : randomSurvivorConfig(rng, meta, { quality: 1.05, rare: 0.1 * (diff.rareMul || 1) });
+    }
+    const comp = createCharacter(cfg, meta, { id: uid('ch'), custom: !!cfg.customId });
+    if (cfg.customId) comp.customId = cfg.customId;
     state.party.push(comp);
+  }
+  // Good Dog Whistle secret: a very good dog rides along (or waits for the first stop if the car is full).
+  if (seeds.includes('dog_whistle')) {
+    if (state.party.length < state.maxParty) addDogChar(state, meta, rng);
+    else state.dogAtStart = true;
   }
   // Apply kits to shared supplies
   for (const c of state.party) {
@@ -276,16 +365,36 @@ export function newRun({ difficulty = 'normal', players = [], addCompanion = tru
       if (k in state.supplies) state.supplies[k] += v;
     }
   }
-  // Car durability with perks
+  // Friend of Dog: dogs in the party get +1 HP at perk level 2+.
+  const dogBonus = bestMod(state, 'dogBonus');
+  if (dogBonus >= 0.25) for (const c of state.party) if (c.isDog) { c.maxHp += 1; c.hp = c.maxHp; }
+  // Car durability with perks and the Roadside Toolkit secret
   const car = CARS[state.car.type];
-  const durMul = 1 + Math.min(1, bestMod(state, 'carDurability'));
+  const durMul = 1 + Math.min(1, bestMod(state, 'carDurability')) + (seeds.includes('roadside_toolkit') ? 0.1 : 0);
   state.car.maxDurability = Math.round(car.durability * durMul);
   state.car.durability = state.car.maxDurability;
   // Morale
-  state.morale = clamp(4 + bestMod(state, 'morale'), 1, 6);
+  state.morale = clamp(4 + bestMod(state, 'morale') + (seeds.includes('lucky_coin') ? 1 : 0), 1, 6);
+  // Persist meta references for recruits, twists and discovery on the road.
+  if (meta) attachMeta(state, meta);
   // Route
   generateRoute(state);
+  // Familiar Characters mode: make sure at least one saved custom can be found on the road.
+  if (diff.familiarMul >= 0.5 && (meta?.customChars || []).length) {
+    const candidates = allNodes(state).filter(n => n.layer >= 2 && n.layer <= 4 && n.objective !== 'trade' && n.objective !== 'siege');
+    if (candidates.length) candidates[0].rescue = true;
+  }
   return state;
+}
+
+export function addDogChar(state, meta, rng = Math.random) {
+  const name = DOG_NAMES[Math.floor(rng() * DOG_NAMES.length) % DOG_NAMES.length];
+  const look = DOG_LOOKS[Math.floor(rng() * DOG_LOOKS.length) % DOG_LOOKS.length];
+  const ch = createCharacter({ name, look, kit: 'dog' }, meta, { dog: true, id: uid('ch') });
+  if (state.party.some(c => c.name === ch.name)) ch.name += ' II';
+  if (bestMod(state, 'dogBonus') >= 0.25) { ch.maxHp += 1; ch.hp = ch.maxHp; }
+  state.party.push(ch);
+  return ch;
 }
 
 // --------------------------------------------------------------- ROUTE ----
@@ -298,9 +407,13 @@ export function generateRoute(state) {
 
   layers.push([makeNode(state, { id: 'n0_0', layer: 0, idx: 0, type: 'start', title: 'Sunny Palms, Florida', desc: 'Where the trip begins. The palm trees are on fire. It is fine.', danger: 0, objective: 'start', km: 0, caches: 2, quality: 1, seed: (state.seed ^ 0x57a47) >>> 0 })]);
   const typesGrid = [];
+  // Explorer perk adds extra route choices (Lv 1: +1 per layer, Lv 2/3: even more).
+  const expN = Math.floor(bestMod(state, 'explorer'));
   for (let L = 1; L <= 9; L++) {
     const pool = LAYER_POOLS[L - 1];
     let count = L === 9 ? 2 : (L <= 2 ? 2 : (R() < 0.45 ? 3 : 2));
+    if (expN > 0) count += 1 + (expN >= 2 && L % 2 === 0 ? 1 : 0) + (expN >= 3 && L % 2 === 1 ? 1 : 0);
+    count = Math.min(5, count);
     const chosen = [];
     let guard = 0;
     while (chosen.length < count && guard++ < 60) {
@@ -594,8 +707,9 @@ export function useMedkit(state, char) {
 
 export function addSkillXp(state, char, stat, amount = 1) {
   if (!char || !char.alive) return null;
-  const mul = char.flags?.fastlearner ? 1.5 : 1;
-  char.xp[stat] = (char.xp[stat] || 0) + amount * mul;
+  const mul = (char.flags?.fastlearner ? 1.5 : 1) * (1 + clamp(char.mod?.trainMul || 0, 0, 1.5));
+  char.xp[stat] = char.xp[stat] || 0;
+  char.xp[stat] += amount * mul;
   const cap = 6 + (char.perk === 'megabuff' && char.perkLvl >= 3 ? 1 : 0);
   const need = 6 + (char.stats[stat] - 1) * 5;
   if (char.stats[stat] < cap && char.xp[stat] >= need) {
@@ -625,27 +739,36 @@ export function makeCtx() {
     check(state, stat, dc) { return this.roll(state, stat, dc).ok; },
     best(state, stat) { return bestChar(state, stat); },
     recruit(state, opts = {}) {
-      if (livingCount(state) >= 4) {
+      if (livingCount(state) >= partyCap(state)) {
         // Party full: small consolation
         state.supplies.food += 2;
         return null;
       }
       const rng = makeRng(state.rngState ^ Math.floor(srand(state) * 0x7fffffff));
+      const diff = difficultyById(state.difficulty);
+      const metaStub = {
+        perkXp: state._metaPerkXp || {}, unlocked: state._metaUnlocked || PERKS.filter(p => p.default).map(p => p.id),
+        unlockedTraits: state._metaUnlockedTraits || [], customChars: state._metaCustomChars || [],
+      };
       const exclude = state.party.map(c => c.rare).filter(Boolean);
-      const cfg = randomSurvivorConfig(rng, opts.meta || { perkXp: state.perkXpRef || {}, unlocked: PERKS.filter(p => p.default).map(p => p.id) }, { ...opts, rare: opts.rare ?? 0.12, exclude, quality: opts.quality ?? 0.9 });
-      const ch = createCharacter(cfg, { perkXp: state._metaPerkXp || {}, unlocked: state._metaUnlocked || PERKS.filter(p => p.default).map(p => p.id) }, { id: uid('ch') });
+      const excludeCustom = state.party.map(c => c.customId).filter(Boolean);
+      const cfg = randomSurvivorConfig(rng, metaStub, {
+        ...opts,
+        rare: opts.rare ?? 0.12 * (diff.rareMul || 1),
+        familiar: opts.familiar ?? (diff.familiarMul || 0),
+        exclude, excludeCustom, quality: opts.quality ?? 0.9,
+      });
+      const ch = createCharacter(cfg, metaStub, { id: uid('ch'), custom: !!cfg.customId });
+      if (cfg.customId) ch.customId = cfg.customId;
+      if (ch.isDog) { state.party.push(ch); changeMorale(state, 1); return ch.name; }
       state.party.push(ch);
       state.recruits = (state.recruits || 0) + 1;
       return ch.name;
     },
     dog(state) {
-      if (livingCount(state) >= 4) { state.supplies.food += 3; return null; }
+      if (livingCount(state) >= partyCap(state)) { state.supplies.food += 3; return null; }
       const rng = makeRng(state.rngState ^ Math.floor(srand(state) * 0x7fffffff));
-      const name = DOG_NAMES[Math.floor(rng() * DOG_NAMES.length)];
-      const look = DOG_LOOKS[Math.floor(rng() * DOG_LOOKS.length)];
-      const ch = createCharacter({ name, look, kit: 'dog' }, { perkXp: {}, unlocked: [] }, { dog: true, id: uid('ch') });
-      if (ch.name === 'Barnaby' && state.party.some(c => c.name === 'Barnaby')) ch.name = 'Barnaby II';
-      state.party.push(ch);
+      const ch = addDogChar(state, null, rng);
       changeMorale(state, 1);
       return ch.name;
     },
@@ -682,7 +805,11 @@ export function makeCtx() {
 
 // Attach meta references for ctx.recruit (non-serialized helper)
 export function attachMeta(state, meta) {
-  state._metaPerkXp = meta.perkXp; state._metaUnlocked = meta.unlocked;
+  if (!meta) return;
+  state._metaPerkXp = meta.perkXp || {};
+  state._metaUnlocked = meta.unlocked || PERKS.filter(p => p.default).map(p => p.id);
+  state._metaUnlockedTraits = meta.unlockedTraits || [];
+  state._metaCustomChars = meta.customChars || [];
 }
 
 // ------------------------------------------------------------- EFFECTS ----
@@ -777,6 +904,10 @@ export function rollContainerLoot(state, loc, kind = 'crate', force = false) {
     else if (type === 'ammoRifle') items.push({ type: 'ammoRifle', amount: Math.max(1, Math.round(srint(state, 3, 7) * biasMul)) });
     else if (type === 'shells') items.push({ type: 'shells', amount: Math.max(1, Math.round(srint(state, 3, 6) * biasMul)) });
   }
+  // Throwable chance (grenades, Molotovs, pipe bombs, hatchets)
+  if (schance(state, 0.14 + (force ? 0.25 : 0))) {
+    items.push({ type: 'throwable', throwableId: spick(state, THROWABLE_IDS), amount: 1 });
+  }
   // Weapon chance
   const wChance = (0.13 + (loc.quality || 1) * 0.04) * (statModLoot(state) ? 1 : 1) * (force ? 3 : 1);
   if (schance(state, wChance) || loc.isFinal) {
@@ -793,6 +924,13 @@ function statModLoot() { return true; }
 export function applyItem(state, item) {
   const S = state.supplies;
   if (!item) return '';
+  if (item.type === 'throwable') {
+    const def = THROWABLES[item.throwableId]; if (!def) return '';
+    state.throwables = state.throwables || {};
+    const n = item.amount || 1;
+    state.throwables[def.id] = (state.throwables[def.id] || 0) + n;
+    return `${def.icon} ${def.name} +${n}`;
+  }
   if (item.type === 'weapon') {
     const w = WEAPONS[item.weaponId]; if (!w) return '';
     let target = null, best = 99;
@@ -822,6 +960,7 @@ export function applyItem(state, item) {
 }
 
 export function itemLabel(item) {
+  if (item.type === 'throwable') return THROWABLES[item.throwableId]?.name || 'Throwable';
   if (item.type === 'weapon') return WEAPONS[item.weaponId]?.name || 'Weapon';
   const label = { food: 'Food', gas: 'Gas', med: 'Medkit', money: 'Money', parts: 'Spare Part', ammoPistol: 'Pistol Ammo', ammoRifle: 'Rifle Ammo', shells: 'Shells' }[item.type] || item.type;
   return `${label}${item.amount > 1 && ['med', 'parts'].includes(item.type) ? 's' : ''} +${item.amount}`;
@@ -871,6 +1010,11 @@ export function generateTradeStock(state) {
     { id: 'barter_gas', icon: '🔄', title: 'Barter: 6 Food → 12 Gas', desc: 'A classic swap.', give: { food: 6 }, get: { gas: 12 } },
     { id: 'barter_ammo', icon: '🔄', title: 'Barter: 5 Food → 8 Pistol Ammo', desc: 'Snacks for bullets.', give: { food: 5 }, get: { ammoPistol: 8 } },
     { id: 'weapon', icon: '⚔️', title: 'Mystery Weapon', desc: 'Wrapped in a tarp. Could be great. Could be a golf club.', give: { money: P(32) }, get: { weaponMystery: 1 } },
+    { id: 'throw_grenade', icon: '💣', title: 'Grenade', desc: 'One (1) loud problem solver.', give: { money: P(20) }, get: { 'throw:grenade': 1 } },
+    { id: 'throw_molotov', icon: '🔥', title: 'Molotov', desc: 'Bottle, rag, poor decisions.', give: { money: P(15) }, get: { 'throw:molotov': 1 } },
+    { id: 'throw_pipebomb', icon: '🧨', title: 'Pipe Bomb', desc: 'Big boom. Very big noise.', give: { money: P(27) }, get: { 'throw:pipebomb': 1 } },
+    { id: 'throw_axe', icon: '🪓', title: 'Throwing Hatchet', desc: 'Quiet and pointy. Barter special.', give: { food: 3 }, get: { 'throw:throwing_axe': 1 } },
+    { id: 'train', icon: '📚', title: 'Training Session', desc: 'A grizzled survivor drills the party. Everyone gains skill XP in their best skill.', give: { money: P(26) }, get: { train: 1 } },
   ];
   const offers = shuffle(rng, pool).slice(0, 7);
   // Guarantee at least one ammo and one med or gas
@@ -891,6 +1035,19 @@ export function applyTrade(state, offer) {
     if (k === 'weaponMystery') {
       const name = makeCtx().addWeapon(state, 2, 3);
       lines.push(`Received: ${name}`);
+    } else if (k.startsWith('throw:')) {
+      const id = k.slice(6); const def = THROWABLES[id]; if (!def) continue;
+      state.throwables = state.throwables || {};
+      state.throwables[id] = (state.throwables[id] || 0) + v;
+      lines.push(`Received: +${v} ${def.name}`);
+    } else if (k === 'train') {
+      for (const c of livingParty(state)) {
+        if (c.isDog) continue;
+        let bestSkill = SKILLS[0], bestV = -1;
+        for (const s of SKILLS) if ((c.stats[s] || 0) > bestV) { bestV = c.stats[s] || 0; bestSkill = s; }
+        const up = addSkillXp(state, c, bestSkill, 6);
+        lines.push(up ? `${c.name}: ${bestSkill} → ${up.value}!` : `${c.name}: +skill XP (${bestSkill})`);
+      }
     } else {
       state.supplies[k] = (state.supplies[k] || 0) + v;
       lines.push(`Received: +${v} ${({ food: 'Food', gas: 'Gas', med: 'Medkit', parts: 'Spare Part', ammoPistol: 'Pistol Ammo', ammoRifle: 'Rifle Ammo', shells: 'Shells' })[k] || k}`);
@@ -939,7 +1096,7 @@ export function endRun(state, victory, reason, meta) {
     score, zomboEarned: Math.max(5, zombo), victory: !!victory, reason: reason || '', parts, days: state.day, km: Math.round(state.km),
     kills: state.kills || 0, survivors: alive.map(c => ({ name: c.name, hp: c.hp, maxHp: c.maxHp })), difficulty: state.difficulty,
     dead: state.deadCount || 0, endingText: (victory ? pickEnding('victory', state) : pickEnding('death', state)),
-    newBest: false, unlockedHell: false,
+    newBest: false, unlockedHell: false, unlockedNightmare: false,
   };
   if (meta) {
     const prevBest = meta.bestScore || 0;
@@ -948,10 +1105,15 @@ export function endRun(state, victory, reason, meta) {
     meta.totalKills = (meta.totalKills || 0) + (state.kills || 0);
     if (score > prevBest) { meta.bestScore = score; summary.newBest = true; }
     meta.bestDistance = Math.max(meta.bestDistance || 0, Math.round(state.km));
+    meta.modeUnlocks = meta.modeUnlocks || []; meta.difficultyCleared = meta.difficultyCleared || [];
     if (victory) {
       meta.wins = (meta.wins || 0) + 1;
       if (!meta.difficultyCleared.includes(state.difficulty)) meta.difficultyCleared.push(state.difficulty);
-      if (!meta.hellUnlocked) { meta.hellUnlocked = true; summary.unlockedHell = true; }
+      if (!meta.hellUnlocked) { meta.hellUnlocked = true; meta.modeUnlocks.push('hell'); summary.unlockedHell = true; }
+      // Beating Extreme Road unlocks Horde Highway.
+      if (state.difficulty === 'hell' && !meta.nightmareUnlocked) {
+        meta.nightmareUnlocked = true; meta.modeUnlocks.push('nightmare'); summary.unlockedNightmare = true;
+      }
     }
     // Perk XP from use
     let leveledPerks = [];
@@ -993,15 +1155,72 @@ export function buyPerk(meta, perkId) {
   return { ok: true, msg: `${p.name} unlocked!` };
 }
 
-export function unlockHell(meta) {
-  if (meta.hellUnlocked) return { ok: false, msg: 'Already unlocked.' };
-  if ((meta.zombo || 0) < 120) return { ok: false, msg: 'Need 120 Zombo Points.' };
-  meta.zombo -= 120; meta.hellUnlocked = true; saveMeta(meta);
-  return { ok: true, msg: 'Road to Hell difficulty unlocked!' };
+export function buyTrait(meta, traitId) {
+  const t = traitById(traitId);
+  if (!t) return { ok: false, msg: 'Unknown trait.' };
+  meta.unlockedTraits = meta.unlockedTraits || [];
+  if (meta.unlockedTraits.includes(traitId)) return { ok: false, msg: 'Already unlocked.' };
+  if ((meta.zombo || 0) < (t.cost || 0)) return { ok: false, msg: `Need ${t.cost} Zombo Points.` };
+  meta.zombo -= t.cost || 0;
+  meta.unlockedTraits.push(traitId);
+  saveMeta(meta);
+  return { ok: true, msg: `${t.name} unlocked!` };
 }
 
+export function buyCosmetic(meta, cosmeticId) {
+  const c = COSMETICS.find(x => x.id === cosmeticId);
+  if (!c) return { ok: false, msg: 'Unknown cosmetic.' };
+  meta.cosmetics = meta.cosmetics || [];
+  if (meta.cosmetics.includes(c.id)) return { ok: false, msg: 'Already owned.' };
+  if ((meta.zombo || 0) < c.cost) return { ok: false, msg: `Need ${c.cost} Zombo Points.` };
+  meta.zombo -= c.cost;
+  meta.cosmetics.push(c.id);
+  saveMeta(meta);
+  return { ok: true, msg: `${c.name} unlocked for the Character Maker!` };
+}
+
+export function buySecret(meta, secretId) {
+  const s = SECRET_UNLOCKS.find(x => x.id === secretId);
+  if (!s) return { ok: false, msg: 'Unknown secret.' };
+  meta.secrets = meta.secrets || [];
+  if (meta.secrets.includes(s.id)) return { ok: false, msg: 'Already owned.' };
+  if ((meta.zombo || 0) < s.cost) return { ok: false, msg: `Need ${s.cost} Zombo Points.` };
+  meta.zombo -= s.cost;
+  meta.secrets.push(s.id);
+  saveMeta(meta);
+  return { ok: true, msg: `Secret unlocked: ${s.name}!` };
+}
+
+export function unlockMode(meta, modeId) {
+  meta.modeUnlocks = meta.modeUnlocks || [];
+  const info = { hell: { name: 'Extreme Road', cost: 120 }, nightmare: { name: 'Horde Highway', cost: 180 } }[modeId];
+  if (!info) return { ok: false, msg: 'Unknown mode.' };
+  if (difficultyAvailable(meta, modeId)) return { ok: false, msg: 'Already unlocked.' };
+  if ((meta.zombo || 0) < info.cost) return { ok: false, msg: `Need ${info.cost} Zombo Points.` };
+  meta.zombo -= info.cost;
+  if (!meta.modeUnlocks.includes(modeId)) meta.modeUnlocks.push(modeId);
+  if (modeId === 'hell') meta.hellUnlocked = true;
+  if (modeId === 'nightmare') meta.nightmareUnlocked = true;
+  saveMeta(meta);
+  return { ok: true, msg: `${info.name} unlocked!` };
+}
+
+export function claimNpcGift(meta, npcId) {
+  const npc = ZOMBO_NPCS.find(n => n.id === npcId);
+  if (!npc) return { ok: false, msg: 'Nobody is home.' };
+  meta.npcGifts = meta.npcGifts || {};
+  if (meta.npcGifts[npcId]) return { ok: false, msg: 'Already claimed.' };
+  meta.npcGifts[npcId] = true;
+  meta.zombo = (meta.zombo || 0) + (npc.gift || 0);
+  saveMeta(meta);
+  return { ok: true, msg: `${npc.name} hands you ${npc.gift} Zombo Points!` };
+}
+
+export function unlockHell(meta) { return unlockMode(meta, 'hell'); }
+
 export function difficultyAvailable(meta, diffId) {
-  if (diffId === 'hell') return !!meta.hellUnlocked;
+  if (diffId === 'hell') return !!(meta?.hellUnlocked || (meta?.modeUnlocks || []).includes('hell'));
+  if (diffId === 'nightmare') return !!(meta?.nightmareUnlocked || (meta?.modeUnlocks || []).includes('nightmare'));
   return true;
 }
 

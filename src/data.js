@@ -25,22 +25,65 @@ export const KITS = [
   { id: 'wrench', name: 'Wrench & Spare Parts', desc: 'Wrench, +1 spare part, +10 gas.', icon: '🔧' },
 ];
 
+// Six selectable road modes. Familiar / Rare Characters change who and what you
+// meet on the road; the others are classic difficulty tiers. Horde Highway is
+// the unlockable mode (win Extreme Road or pay Zombo Points in Zombo Town).
 export const DIFFICULTIES = [
   {
-    id: 'normal', name: 'Road Trip', subtitle: 'The standard apocalypse',
-    desc: 'A fair fight, mostly. Plenty of food and gas to get moving.',
-    zombieMul: 1.0, dmgMul: 1.0, lootMul: 1.0, siegeMul: 1.0, foodStart: 18, gasStart: 72, zomboMul: 1.0, icon: '🚗',
+    id: 'normal', name: 'Normal Road', subtitle: 'The standard road trip',
+    desc: 'Start with a car, a few rations and 100 gas. A fair fight, mostly.',
+    zombieMul: 1.0, dmgMul: 1.0, lootMul: 1.0, siegeMul: 1.0, foodStart: 8, gasStart: 100, zomboMul: 1.0, rareMul: 1.0, familiarMul: 0.18, icon: '🚗',
   },
   {
-    id: 'hard', name: 'Dead Run', subtitle: 'For seasoned survivors',
-    desc: 'More zombies, tougher bites, thinner supplies. Canada feels far.',
-    zombieMul: 1.35, dmgMul: 1.25, lootMul: 0.82, siegeMul: 1.15, foodStart: 14, gasStart: 62, zomboMul: 1.35, icon: '☠️',
+    id: 'familiar', name: 'Familiar Characters', subtitle: 'Your custom survivors on the road',
+    desc: 'Survivors you saved in the Character Maker can appear as friendly recruits and roadside strangers. Standard danger.',
+    zombieMul: 1.0, dmgMul: 1.0, lootMul: 1.0, siegeMul: 1.0, foodStart: 8, gasStart: 100, zomboMul: 1.05, rareMul: 0.6, familiarMul: 0.85, icon: '🪪',
   },
   {
-    id: 'hell', name: 'Road to Hell', subtitle: 'Unlock: win once or pay 120 Zombo',
-    desc: 'The highway is a meat grinder. Hordes are huge, loot is scarce.',
-    zombieMul: 1.7, dmgMul: 1.5, lootMul: 0.65, siegeMul: 1.3, foodStart: 11, gasStart: 54, zomboMul: 1.8, icon: '🔥',
+    id: 'rares', name: 'Rare Characters Galore', subtitle: 'Legends, oddballs and very good dogs',
+    desc: 'Parody heroes, robots and improbable survivors appear far more often. Slightly leaner supplies and a rowdier road.',
+    zombieMul: 1.08, dmgMul: 1.0, lootMul: 0.95, siegeMul: 1.0, foodStart: 8, gasStart: 95, zomboMul: 1.15, rareMul: 3.4, familiarMul: 0.35, icon: '🌟',
   },
+  {
+    id: 'hard', name: 'Deadlier Road', subtitle: 'For seasoned survivors',
+    desc: 'More zombies, tougher bites, scarcer loot and deadlier sieges. Canada feels far.',
+    zombieMul: 1.35, dmgMul: 1.25, lootMul: 0.82, siegeMul: 1.15, foodStart: 7, gasStart: 88, zomboMul: 1.35, rareMul: 1.0, familiarMul: 0.18, icon: '☠️',
+  },
+  {
+    id: 'hell', name: 'Extreme Road', subtitle: 'Unlock: win once or pay 120 Zombo',
+    desc: 'The highway is a meat grinder. Huge hordes, brutal hits and scarce supplies.',
+    zombieMul: 1.7, dmgMul: 1.5, lootMul: 0.65, siegeMul: 1.3, foodStart: 6, gasStart: 78, zomboMul: 1.8, rareMul: 1.0, familiarMul: 0.12, icon: '🔥', requires: 'hell',
+  },
+  {
+    id: 'nightmare', name: 'Horde Highway', subtitle: 'Unlock: survive Extreme Road or pay 180 Zombo',
+    desc: 'The unlockable nightmare. Endless-feeling hordes, paper-thin supplies and a car held together by hope.',
+    zombieMul: 2.1, dmgMul: 1.75, lootMul: 0.52, siegeMul: 1.5, foodStart: 5, gasStart: 70, zomboMul: 2.5, rareMul: 1.25, familiarMul: 0.1, icon: '🧟', requires: 'nightmare',
+  },
+];
+
+// ---------------------------------------------------------- ZOMBO TOWN ----
+// Cosmetics and one-time secrets sold by the Zombo Town vendors.
+export const COSMETICS = [
+  { id: 'mohawk', kind: 'hairStyle', name: 'Mohawk', cost: 15, icon: '💈', desc: 'Unlocks the Mohawk hairstyle in the Character Maker.' },
+  { id: 'cap', kind: 'hairStyle', name: 'Ball Cap', cost: 10, icon: '🧢', desc: 'Unlocks the Ball Cap hairstyle in the Character Maker.' },
+  { id: 'afro', kind: 'hairStyle', name: 'Afro', cost: 15, icon: '🌳', desc: 'Unlocks the Afro hairstyle in the Character Maker.' },
+  { id: 'flower', kind: 'accessory', name: 'Flower', cost: 10, icon: '🌸', desc: 'Unlocks a flower accessory (also used by anime fans).' },
+  { id: 'eye-patch', kind: 'accessory', name: 'Eye Patch', cost: 20, icon: '🏴‍☠️', desc: 'Unlocks an eye patch accessory. Arrr.' },
+  { id: 'cap-acc', kind: 'accessory', name: 'Ball Cap (Accessory)', cost: 10, icon: '🧢', desc: 'Unlocks the Ball Cap accessory.' },
+];
+export const LOCKED_LOOKS = { hairStyles: { mohawk: 15, cap: 10, afro: 15 }, accessories: { flower: 10, 'eye-patch': 20, cap: 10 } };
+
+export const SECRET_UNLOCKS = [
+  { id: 'dog_whistle', name: 'Good Dog Whistle', cost: 55, icon: '🐕', desc: 'Every new run starts with a very good dog in the back seat. (If the party is full, the dog waits at the first stop.)' },
+  { id: 'roadside_toolkit', name: 'Roadside Toolkit', cost: 60, icon: '🧰', desc: 'Start every run with 2 spare parts and a 10% healthier car.' },
+  { id: 'maple_stash', name: 'Maple Stash', cost: 75, icon: '🍁', desc: 'A hidden cooler in the trunk: +10 food and +15 gas at the start of every run.' },
+  { id: 'lucky_coin', name: 'Lucky Loonie', cost: 90, icon: '🪙', desc: 'A bent coin for the toll roads: +1 starting morale and +20 money each run.' },
+];
+
+export const ZOMBO_NPCS = [
+  { id: 'mayor', name: 'Mayor Maple Moose', role: 'Town greeter', icon: '🫎', line: 'Welcome to Zombo Town, population: everyone who died and the few who did not. Here, have some points for the road.', gift: 15 },
+  { id: 'wanda', name: 'Wanda the Trader', role: 'Keeper of the stall', icon: '🧕', line: 'I sell perks, traits and things that go bump in the night. No refunds, no biting.' },
+  { id: 'carl', name: 'Coupon Carl', role: 'Coupon enthusiast', icon: '🧾', line: 'Extreme Road not your speed? I can unlock Horde Highway for 180 Zombo. It is awful. You will love it.' },
 ];
 
 export const LOOKS = {
@@ -206,6 +249,153 @@ export const PERKS = [
       if (l >= 3) { c.stats.strength += 1; c.stats.shooting += 1; c.mod.roll += 1; }
     },
   },
+  // ---- Peak Performance ----
+  {
+    id: 'ultrafit', name: 'Ultrafit', cost: 0, default: true, icon: '🚴', xpKey: 'ultrafit',
+    desc: ['Fitness +1, faster stamina recovery.', 'Fitness +2, sprint and dodge cost less stamina.', 'Fitness +2, +1 HP, huge stamina recovery.'],
+    apply(c, l) {
+      c.stats.fitness += [0, 1, 2, 2][l];
+      c.mod.staminaRegen += [0, 0.15, 0.3, 0.45][l];
+      c.mod.sprintCost -= [0, 0, 0.1, 0.18][l];
+      c.mod.dodgeCost -= [0, 0, 0.1, 0.2][l];
+      if (l >= 3) c.mod.hp += 1;
+    },
+  },
+  {
+    id: 'hiddenpotential', name: 'Hidden Potential', cost: 70, icon: '🌱', xpKey: 'hiddenpotential',
+    desc: ['All event rolls +1. Skills train 20% faster.', 'All event rolls +2. Skills train 35% faster.', 'All event rolls +3. Skills train 50% faster, +1 Wits.'],
+    apply(c, l) {
+      c.mod.roll += [0, 1, 2, 3][l];
+      c.mod.trainMul += [0, 0.2, 0.35, 0.5][l];
+      if (l >= 3) c.stats.wits += 1;
+    },
+  },
+  {
+    id: 'tstc', name: 'T*S*T*C*', cost: 75, icon: '🥩', xpKey: 'tstc',
+    desc: ['Strength +1, +1 max HP.', 'Strength +2, +1 max HP, knockback +20%.', 'Strength +2, +2 max HP, fists hit like hammers.'],
+    apply(c, l) {
+      c.stats.strength += [0, 1, 2, 2][l];
+      c.mod.hp += [0, 1, 1, 2][l];
+      if (l >= 2) c.mod.knockback += 0.2;
+      if (l >= 3) c.mod.meleeMul += 0.25;
+    },
+    start(c, l) { return { food: 2 + l }; },
+  },
+  // ---- Weapon / Shooting ----
+  {
+    id: 'surgeon', name: 'Surgeon', cost: 0, default: true, icon: '🩺', xpKey: 'surgeon',
+    desc: ['Medical +1. Medkits heal +1 HP.', 'Medical +2. Medkits heal +1 HP and are used more efficiently.', 'Medical +2. Medkits heal +2 HP and event healing is stronger.'],
+    apply(c, l) {
+      c.stats.medical += [0, 1, 2, 2][l];
+      c.mod.heal += [0, 1, 1, 2][l];
+    },
+  },
+  {
+    id: 'fighter', name: 'Fighter', cost: 0, default: true, icon: '🥊', xpKey: 'fighter',
+    desc: ['Strength +1, melee damage +10%.', 'Strength +1, melee damage +20%.', 'Strength +2, melee damage +30%, swings cost less stamina.'],
+    apply(c, l) {
+      c.stats.strength += [0, 1, 1, 2][l];
+      c.mod.meleeMul += [0, 0.1, 0.2, 0.3][l];
+      if (l >= 3) c.mod.meleeCost -= 0.2;
+    },
+  },
+  {
+    id: 'guncollector', name: 'Gun Collector', cost: 0, default: true, icon: '🧰', xpKey: 'guncollector',
+    desc: ['Starts with a Pistol and 6 extra rounds.', 'Also +1 Shooting and +12 extra rounds.', 'Also +2 Shooting and a Snubnose Revolver.'],
+    apply(c, l) {
+      if (l >= 2) c.stats.shooting += 1;
+      if (l >= 3) c.stats.shooting += 1;
+    },
+    start(c, l) { return { gun: l >= 3 ? 'snub' : 'pistol', ammoPistol: 6 * l }; },
+  },
+  {
+    id: 'trademarkweapon', name: 'Trademark Weapon', cost: 65, icon: '🏷️', xpKey: 'trademarkweapon',
+    desc: ['Starts with a Crowbar. Melee damage +10%, knockback +10%.', 'Starts with a Machete. Melee +20%, knockback +15%.', 'Starts with a Fire Axe. Melee +35%, knockback +25%.'],
+    apply(c, l) {
+      c.mod.meleeMul += [0, 0.1, 0.2, 0.35][l];
+      c.mod.knockback += [0, 0.1, 0.15, 0.25][l];
+    },
+    start(c, l) { return { melee: ['crowbar', 'crowbar', 'machete', 'fireaxe'][l] }; },
+  },
+  {
+    id: 'bowandarrows', name: 'Bow and Arrows', cost: 55, icon: '🏹', xpKey: 'bowandarrows',
+    desc: ['Starts with a Bow. Almost silent, uses Rifle Ammo.', 'Also Shooting +1 and bow shots are stronger.', 'Also Shooting +2, bow shots pierce through zombies.'],
+    apply(c, l) {
+      if (l >= 2) c.stats.shooting += 1;
+      if (l >= 3) c.stats.shooting += 1;
+      c.mod.noise -= [0, 0.05, 0.1, 0.2][l];
+    },
+    start(c, l) { return { gun: 'bow', ammoRifle: 4 + l * 3 }; },
+  },
+  {
+    id: 'fiercehitter', name: 'Fierce Hitter', cost: 50, icon: '💥', xpKey: 'fiercehitter',
+    desc: ['Melee damage +12%, knockback +15%.', 'Melee damage +24%, knockback +30%.', 'Melee damage +36%, knockback +45%, swings cost less stamina.'],
+    apply(c, l) {
+      c.mod.meleeMul += [0, 0.12, 0.24, 0.36][l];
+      c.mod.knockback += [0, 0.15, 0.3, 0.45][l];
+      if (l >= 3) c.mod.meleeCost -= 0.2;
+    },
+  },
+  {
+    id: 'kensai', name: 'Kensai', cost: 80, icon: '🗡️', xpKey: 'kensai',
+    desc: ['Starts with a Katana. Melee damage +15%.', 'Melee damage +30%, swings cost 15% less stamina.', 'Melee damage +45%, +1 Strength, blade cuts deeper.'],
+    apply(c, l) {
+      c.mod.meleeMul += [0, 0.15, 0.3, 0.45][l];
+      if (l >= 2) c.mod.meleeCost -= 0.15;
+      if (l >= 3) c.stats.strength += 1;
+    },
+    start(c, l) { return { melee: 'katana' }; },
+  },
+  {
+    id: 'duelist', name: 'Duelist', cost: 60, icon: '🤺', xpKey: 'duelist',
+    desc: ['Starts with a Rapier. Dodge costs less stamina.', 'Dodge costs 30% less, melee damage +15%.', 'Dodge costs 45% less, melee +25%, dodge cooldown recovers faster.'],
+    apply(c, l) {
+      c.mod.dodgeCost -= [0, 0.15, 0.3, 0.45][l];
+      c.mod.meleeMul += [0, 0, 0.15, 0.25][l];
+      if (l >= 3) c.mod.dodgeCd -= 0.25;
+    },
+    start(c, l) { return { melee: 'rapier' }; },
+  },
+  {
+    id: 'bigshot', name: 'The Big Shot', cost: 90, icon: '🎯', xpKey: 'bigshot',
+    desc: ['Gun damage +18%. Shooting +1.', 'Gun damage +36%. Shooting +2, tighter spread.', 'Gun damage +55%. Shooting +2, +1 max HP.'],
+    apply(c, l) {
+      c.mod.gunMul += [0, 0.18, 0.36, 0.55][l];
+      c.stats.shooting += [0, 1, 2, 2][l];
+      c.mod.accuracy += [0, 0.1, 0.2, 0.25][l];
+      if (l >= 3) c.mod.hp += 1;
+    },
+  },
+  // ---- Perks of the Mind ----
+  {
+    id: 'explorer', name: 'Explorer', cost: 0, default: true, icon: '🗺️', xpKey: 'explorer',
+    desc: ['Adds an extra route choice on the map and cuts gas use by 8%.', 'Adds even more route choices, cuts gas use by 16%, more loot at landmarks.', 'Adds an extra choice on every layer, cuts gas use by 25%, +1 Wits.'],
+    apply(c, l) {
+      c.mod.explorer += l;
+      c.mod.gasUse -= [0, 0.08, 0.16, 0.25][l];
+      c.mod.lootMul += [0, 0, 0, 0.1][l];
+      if (l >= 3) c.stats.wits += 1;
+    },
+  },
+  {
+    id: 'pathfinder', name: 'Pathfinder', cost: 55, icon: '🧭', xpKey: 'pathfinder',
+    desc: ['Wits +1. Gas use -10%.', 'Wits +1. Gas use -18%, all event rolls +1.', 'Wits +2. Gas use -25%, event rolls +2, walking is safer.'],
+    apply(c, l) {
+      c.stats.wits += [0, 1, 1, 2][l];
+      c.mod.gasUse -= [0, 0.1, 0.18, 0.25][l];
+      if (l >= 2) c.mod.roll += 1;
+      if (l >= 3) c.mod.roll += 1;
+    },
+  },
+  {
+    id: 'supporter', name: 'Supporter', cost: 0, default: true, icon: '🤝', xpKey: 'supporter',
+    desc: ['Party morale loss reduced by 15%.', 'Morale loss -30%, start with +1 food per survivor.', 'Morale loss -45%, start with +1 morale and +2 food per survivor.'],
+    apply(c, l) {
+      c.mod.moraleLoss -= [0, 0.15, 0.3, 0.45][l];
+      if (l >= 3) c.mod.morale += 1;
+    },
+    start(c, l) { return { food: [0, 0, 1, 2][l] * 2 }; },
+  },
 ];
 
 // --------------------------------------------------------------- TRAITS ----
@@ -224,21 +414,21 @@ export const TRAITS = [
   { id: 'inventive', name: 'Inventive', icon: '💡', desc: 'Mechanical +2, Wits +1. Built a radio from a toaster.', add: { mechanical: 2, wits: 1 } },
   { id: 'franticwhiner', name: 'Frantic Whiner', icon: '😱', desc: 'Composure 1, Fitness +2. Runs fast, complains faster.', set: { composure: 1 }, add: { fitness: 2 } },
   { id: 'resilienttype', name: 'Resilient Type', icon: '🩹', desc: '+1 max HP. Walks it off.', hp: 1 },
-  { id: 'berserk', name: 'BERSERK!', icon: '🤬', desc: 'Strength +4, Fitness +2, Shooting +1 — but only 1 HP.', add: { strength: 4, fitness: 2, shooting: 1 }, hpSet: 1, flags: { berserk: true } },
+  { id: 'berserk', name: 'BERSERK!', icon: '🤬', cost: 60, desc: 'Strength +4, Fitness +2, Shooting +1 — but only 1 HP.', add: { strength: 4, fitness: 2, shooting: 1 }, hpSet: 1, flags: { berserk: true } },
   { id: 'civilized', name: 'Civilized', icon: '🎩', desc: 'Attitude 5, Composure 5, Loyalty 5, Wits 5. Uses the right fork.', set: { attitude: 5, composure: 5, loyalty: 5, wits: 5 } },
   { id: 'hyperfixated', name: 'Hyperfixated', icon: '🔬', desc: 'Shooting +2, Attitude -1. Has a very specific interest.', add: { shooting: 2, attitude: -1 } },
-  { id: 'dink', name: 'D.I.N.K.', icon: '💵', desc: 'Double income, no kids. Starts with +25 money.', flags: { dink: true } },
+  { id: 'dink', name: 'D.I.N.K.', icon: '💵', cost: 35, desc: 'Double income, no kids. Starts with +25 money.', flags: { dink: true } },
   { id: 'craftsman', name: 'Craftsman', icon: '🪚', desc: 'Mechanical +2. Owns three drills and a tiny lathe.', add: { mechanical: 2 } },
   { id: 'soundsleeper', name: 'Sound Sleeper', icon: '😴', desc: 'Resting at camp restores +1 extra HP.', flags: { soundsleeper: true } },
   { id: 'gourmand', name: 'Gourmand', icon: '🍖', desc: 'Meals boost party morale by +1 when food is plentiful.', flags: { gourmand: true } },
   { id: 'cityseeker', name: 'City Seeker', icon: '🏙️', desc: 'Finds +25% loot at shops, stations and hospitals.', flags: { cityseeker: true } },
   { id: 'travel-light', name: 'Travel Light', icon: '🎒', desc: 'Gas use -10%, dodge costs less stamina.', add: { fitness: 1 }, flags: { travellight: true } },
   { id: 'herotype', name: 'Hero Type', icon: '🦸', desc: 'Strength +1, Attitude +1, Loyalty +2. Runs toward the screaming.', add: { strength: 1, attitude: 1, loyalty: 2 }, flags: { hero: true } },
-  { id: 'tinyeater', name: 'Tiny Eater', icon: '🥄', desc: 'Eats half rations. More food for everyone else.', flags: { tinyeater: true } },
+  { id: 'tinyeater', name: 'Tiny Eater', icon: '🥄', cost: 35, desc: 'Eats half rations. More food for everyone else.', flags: { tinyeater: true } },
   { id: 'animefan', name: 'Anime Fan', icon: '🌸', desc: 'Wits +1, Attitude +1. Starts with a Katana.', add: { wits: 1, attitude: 1 }, flags: { animefan: true } },
   { id: 'specialist', name: 'Specialist', icon: '🎓', desc: 'Doubles down: +2 to their best skill.', apply(c) { let best = 'strength', v = -1; for (const s of SKILLS) if (c.stats[s] > v) { v = c.stats[s]; best = s; } c.stats[best] += 2; } },
-  { id: 'grappler', name: 'Grappler', icon: '🤼', desc: 'Strength +1, knockback +15%.', add: { strength: 1 }, flags: { grappler: true } },
-  { id: 'phoenix', name: 'Phoenix', icon: '🔥', desc: 'Once per run, survives a killing blow with 1 HP.', flags: { phoenix: true } },
+  { id: 'grappler', name: 'Grappler', icon: '🤼', cost: 40, desc: 'Strength +1, knockback +15%.', add: { strength: 1 }, flags: { grappler: true } },
+  { id: 'phoenix', name: 'Phoenix', icon: '🔥', cost: 90, desc: 'Once per run, survives a killing blow with 1 HP.', flags: { phoenix: true } },
   { id: 'dingusavant', name: 'Dingus Savant', icon: '🤓', desc: 'Wits +2, Mechanical +1, Attitude -1. Somehow knows things.', add: { wits: 2, mechanical: 1, attitude: -1 } },
   { id: 'fastlearner', name: 'Fast Learner', icon: '📈', desc: 'Skills level up 50% faster.', flags: { fastlearner: true } },
   { id: 'unpredictable', name: 'Unpredictable', icon: '🎲', desc: 'Attitude -1, Shooting +1. Nobody knows what they will do.', add: { attitude: -1, shooting: 1 }, flags: { unpredictable: true } },
@@ -263,6 +453,29 @@ export const WEAPONS = {
   fireaxe: { id: 'fireaxe', name: 'Fire Axe', type: 'melee', kind: 'sharp', dmg: 7, cd: 0.8, range: 2.5, arc: 76, kb: 9, stam: 16, dur: 40, tier: 3, noise: 3, icon: '🪓' },
   katana: { id: 'katana', name: 'Otaku Katana', type: 'melee', kind: 'sharp', dmg: 8, cd: 0.52, range: 2.75, arc: 70, kb: 5, stam: 10, dur: 45, tier: 4, noise: 2, icon: '⚔️' },
   chainsaw: { id: 'chainsaw', name: 'Chainsaw', type: 'melee', kind: 'sharp', dmg: 11, cd: 0.38, range: 2.45, arc: 64, kb: 3, stam: 5, dur: 70, tier: 4, noise: 12, icon: '🪚' },
+  pipe: { id: 'pipe', name: 'Metal Pipe', type: 'melee', kind: 'blunt', dmg: 4, cd: 0.6, range: 2.35, arc: 75, kb: 6.5, stam: 10, dur: 38, tier: 2, noise: 3, icon: '🪈' },
+  nightstick: { id: 'nightstick', name: 'Nightstick', type: 'melee', kind: 'blunt', dmg: 3.5, cd: 0.48, range: 2.2, arc: 72, kb: 5, stam: 8, dur: 32, tier: 2, noise: 2, icon: '🪵' },
+  golfclub: { id: 'golfclub', name: 'Golf Club', type: 'melee', kind: 'blunt', dmg: 3.2, cd: 0.5, range: 2.55, arc: 72, kb: 5, stam: 8, dur: 20, tier: 1, noise: 2, icon: '🏌️' },
+  cane: { id: 'cane', name: 'Cane', type: 'melee', kind: 'blunt', dmg: 2.2, cd: 0.42, range: 2.1, arc: 70, kb: 3, stam: 6, dur: 18, tier: 1, noise: 1, icon: '🦯' },
+  chair: { id: 'chair', name: 'Folding Chair', type: 'melee', kind: 'blunt', dmg: 4.5, cd: 0.7, range: 2.4, arc: 80, kb: 9, stam: 13, dur: 14, tier: 2, noise: 3, icon: '🪑' },
+  guitar: { id: 'guitar', name: 'Electric Guitar', type: 'melee', kind: 'blunt', dmg: 4.8, cd: 0.62, range: 2.45, arc: 78, kb: 7, stam: 11, dur: 12, tier: 2, noise: 5, icon: '🎸' },
+  broom: { id: 'broom', name: 'Broom', type: 'melee', kind: 'blunt', dmg: 2, cd: 0.45, range: 2.45, arc: 70, kb: 4, stam: 6, dur: 14, tier: 1, noise: 1, icon: '🧹' },
+  poolcue: { id: 'poolcue', name: 'Pool Cue', type: 'melee', kind: 'blunt', dmg: 3, cd: 0.5, range: 2.75, arc: 68, kb: 4, stam: 7, dur: 14, tier: 1, noise: 2, icon: '🎱' },
+  firepoker: { id: 'firepoker', name: 'Fire Poker', type: 'melee', kind: 'blunt', dmg: 4, cd: 0.55, range: 2.45, arc: 72, kb: 5, stam: 9, dur: 28, tier: 2, noise: 2, icon: '🔥' },
+  umbrella: { id: 'umbrella', name: 'Umbrella', type: 'melee', kind: 'blunt', dmg: 2.4, cd: 0.46, range: 2.25, arc: 74, kb: 3, stam: 6, dur: 16, tier: 1, noise: 1, icon: '☂️' },
+  hammer: { id: 'hammer', name: 'Hammer', type: 'melee', kind: 'blunt', dmg: 3.8, cd: 0.58, range: 2.15, arc: 72, kb: 6, stam: 9, dur: 34, tier: 2, noise: 2, icon: '🔨' },
+  maul: { id: 'maul', name: 'Mega Maul', type: 'melee', kind: 'blunt', dmg: 10, cd: 1.12, range: 2.85, arc: 84, kb: 16, stam: 25, dur: 36, tier: 4, noise: 5, icon: '🔨' },
+  meatcleaver: { id: 'meatcleaver', name: 'Meat Cleaver', type: 'melee', kind: 'sharp', dmg: 4.5, cd: 0.37, range: 1.95, arc: 64, kb: 3, stam: 7, dur: 22, tier: 2, noise: 2, icon: '🔪' },
+  hatchet: { id: 'hatchet', name: 'Hatchet', type: 'melee', kind: 'sharp', dmg: 5, cd: 0.48, range: 2.2, arc: 70, kb: 5, stam: 9, dur: 30, tier: 2, noise: 2, icon: '🪓' },
+  sword: { id: 'sword', name: 'Knight Sword', type: 'melee', kind: 'sharp', dmg: 8.5, cd: 0.58, range: 2.8, arc: 74, kb: 6, stam: 11, dur: 48, tier: 4, noise: 2, icon: '⚔️' },
+  claymore: { id: 'claymore', name: 'Claymore', type: 'melee', kind: 'sharp', dmg: 11, cd: 0.9, range: 3.05, arc: 86, kb: 11, stam: 20, dur: 52, tier: 4, noise: 3, icon: '⚔️' },
+  rapier: { id: 'rapier', name: 'Rapier', type: 'melee', kind: 'sharp', dmg: 5.5, cd: 0.36, range: 2.45, arc: 56, kb: 2.5, stam: 6, dur: 28, tier: 2, noise: 1, icon: '🤺' },
+  spear: { id: 'spear', name: 'Tactical Spear', type: 'melee', kind: 'sharp', dmg: 6, cd: 0.65, range: 3.15, arc: 58, kb: 6, stam: 11, dur: 30, tier: 3, noise: 2, icon: '🔱' },
+  pickaxe: { id: 'pickaxe', name: 'Pickaxe', type: 'melee', kind: 'sharp', dmg: 6.5, cd: 0.85, range: 2.55, arc: 74, kb: 8, stam: 16, dur: 38, tier: 3, noise: 3, icon: '⛏️' },
+  scalpel: { id: 'scalpel', name: 'Scalpel', type: 'melee', kind: 'sharp', dmg: 2.8, cd: 0.28, range: 1.75, arc: 58, kb: 1.5, stam: 5, dur: 14, tier: 1, noise: 1, icon: '🩺' },
+  scissors: { id: 'scissors', name: 'Scissors', type: 'melee', kind: 'sharp', dmg: 2.2, cd: 0.3, range: 1.65, arc: 56, kb: 1, stam: 5, dur: 10, tier: 1, noise: 1, icon: '✂️' },
+  sickle: { id: 'sickle', name: 'Sickle', type: 'melee', kind: 'sharp', dmg: 4.2, cd: 0.4, range: 2.0, arc: 68, kb: 3, stam: 7, dur: 24, tier: 2, noise: 1, icon: '🌾' },
+  blowtorch: { id: 'blowtorch', name: 'Blowtorch', type: 'melee', kind: 'sharp', dmg: 3.4, cd: 0.2, range: 1.95, arc: 54, kb: 1, stam: 2, dur: 42, tier: 3, noise: 4, icon: '🔥' },
   // guns
   pistol: { id: 'pistol', name: 'Pistol', type: 'gun', dmg: 4, cd: 0.38, range: 26, ammo: 'ammoPistol', noise: 30, spread: 2.2, pellets: 1, tier: 1, icon: '🔫' },
   snub: { id: 'snub', name: 'Snubnose Revolver', type: 'gun', dmg: 5.5, cd: 0.55, range: 18, ammo: 'ammoPistol', noise: 34, spread: 3.2, pellets: 1, tier: 2, icon: '🔫' },
@@ -275,17 +488,36 @@ export const WEAPONS = {
   autoshotgun: { id: 'autoshotgun', name: 'Autoshotgun', type: 'gun', dmg: 2.6, cd: 0.5, range: 13, ammo: 'shells', noise: 48, spread: 13, pellets: 6, kb: 5, tier: 4, auto: true, icon: '💥' },
   bigdawg: { id: 'bigdawg', name: 'BIG DAWG', type: 'gun', dmg: 5, cd: 1.3, range: 16, ammo: 'shells', noise: 56, spread: 10, pellets: 8, kb: 10, tier: 4, icon: '💥' },
   minigun: { id: 'minigun', name: 'Minigun', type: 'gun', dmg: 3.6, cd: 0.07, range: 30, ammo: 'ammoRifle', noise: 56, spread: 6.5, pellets: 1, tier: 4, auto: true, icon: '🌀' },
+  revolver: { id: 'revolver', name: 'Revolver', type: 'gun', dmg: 6.5, cd: 0.7, range: 22, ammo: 'ammoPistol', noise: 36, spread: 2.4, pellets: 1, kb: 2.5, tier: 2, icon: '🔫' },
+  dolt45: { id: 'dolt45', name: 'Dolt .45', type: 'gun', dmg: 7, cd: 0.62, range: 24, ammo: 'ammoPistol', noise: 38, spread: 2.6, pellets: 1, kb: 3, tier: 3, icon: '🔫' },
+  cowboy: { id: 'cowboy', name: 'Cowboy Rifle', type: 'gun', dmg: 8, cd: 0.72, range: 42, ammo: 'ammoRifle', noise: 42, spread: 1.4, pellets: 1, pierce: 2, tier: 3, icon: '🤠' },
+  quietrifle: { id: 'quietrifle', name: 'Quiet Rifle', type: 'gun', dmg: 8, cd: 0.95, range: 50, ammo: 'ammoRifle', noise: 7, spread: 0.8, pellets: 1, pierce: 2, tier: 3, icon: '🎯' },
+  slugshotgun: { id: 'slugshotgun', name: 'Slug Shotgun', type: 'gun', dmg: 12, cd: 1.05, range: 24, ammo: 'shells', noise: 50, spread: 2, pellets: 1, kb: 8, tier: 4, icon: '💥' },
+  duckhunter: { id: 'duckhunter', name: 'Duckhunter', type: 'gun', dmg: 4, cd: 0.85, range: 14, ammo: 'shells', noise: 46, spread: 14, pellets: 7, kb: 5, tier: 3, icon: '🦆' },
+  bow: { id: 'bow', name: 'Bow and Arrows', type: 'gun', dmg: 8, cd: 0.7, range: 38, ammo: 'ammoRifle', noise: 2, spread: 1.2, pellets: 1, tier: 2, icon: '🏹' },
+  flamethrower: { id: 'flamethrower', name: 'Flamethrower', type: 'gun', dmg: 1.7, cd: 0.07, range: 8, ammo: 'shells', noise: 22, spread: 16, pellets: 3, kb: 1.2, tier: 4, auto: true, icon: '🔥' },
+  raygun: { id: 'raygun', name: 'Ray Gun', type: 'gun', dmg: 14, cd: 0.8, range: 32, ammo: 'ammoRifle', noise: 16, spread: 0.2, pellets: 1, kb: 4, tier: 4, icon: '🛸' },
 };
+// Throwables are party consumables: press Q (or the THROW touch button) to lob the first one you carry.
+export const THROWABLES = {
+  grenade: { id: 'grenade', name: 'Grenade', icon: '💣', dmg: 9, radius: 6.0, fuse: 0.62, desc: 'Cooked just long enough. Big area damage.' },
+  molotov: { id: 'molotov', name: 'Molotov', icon: '🔥', dmg: 6, radius: 5.6, fuse: 0.5, desc: 'Burns a wide patch of road. Very loud, very warm.' },
+  pipebomb: { id: 'pipebomb', name: 'Pipe Bomb', icon: '🧨', dmg: 12, radius: 7.0, fuse: 0.95, desc: 'A plumbing emergency for everyone nearby.' },
+  throwing_axe: { id: 'throwing_axe', name: 'Throwing Hatchet', icon: '🪓', dmg: 8, radius: 2.2, fuse: 0.16, desc: 'A quick, quiet throw for a single target.' },
+};
+export const THROWABLE_IDS = Object.keys(THROWABLES);
 export const MELEE_IDS = Object.values(WEAPONS).filter(w => w.type === 'melee' && w.id !== 'fists').map(w => w.id);
 export const GUN_IDS = Object.values(WEAPONS).filter(w => w.type === 'gun').map(w => w.id);
 export const AMMO_LABELS = { ammoPistol: 'Pistol Ammo', ammoRifle: 'Rifle Ammo', shells: 'Shells' };
 
 // ----------------------------------------------------------------- CARS ----
 export const CARS = {
-  sedan: { id: 'sedan', name: 'Family Sedan', durability: 100, gasUse: 8, speed: 23, color: 0x4f7fa8, desc: 'Balanced. The A-to-B of the apocalypse.', icon: '🚗' },
-  pickup: { id: 'pickup', name: 'Rusty Pickup', durability: 135, gasUse: 11, speed: 21, color: 0xa8503a, desc: 'Tough as nails, drinks like a fish.', icon: '🛻' },
-  sports: { id: 'sports', name: 'Maple GT', durability: 75, gasUse: 6, speed: 27, color: 0xc9302c, desc: 'Fast and frugal. Made of tissue paper.', icon: '🏎️' },
-  rv: { id: 'rv', name: 'The Rolling Moose', durability: 160, gasUse: 15, speed: 18, color: 0xd9c9a3, desc: 'A house on wheels. Terrible mileage.', icon: '🚐' },
+  sedan: { id: 'sedan', name: 'Family Sedan', durability: 100, gasUse: 8, speed: 23, seats: 4, storage: 6, color: 0x4f7fa8, desc: 'Balanced. The A-to-B of the apocalypse.', icon: '🚗' },
+  hatch: { id: 'hatch', name: 'Putt-Putt Hatchback', durability: 82, gasUse: 5, speed: 22, seats: 4, storage: 4, color: 0x6f9b6a, desc: 'Sips gas, shakes at sixty. Surprisingly hard to kill.', icon: '🚙' },
+  pickup: { id: 'pickup', name: 'Rusty Pickup', durability: 135, gasUse: 11, speed: 21, seats: 2, storage: 10, color: 0xa8503a, desc: 'Tough as nails, drinks like a fish. The trunk is mostly a bed.', icon: '🛻' },
+  sports: { id: 'sports', name: 'Maple GT', durability: 75, gasUse: 6, speed: 27, seats: 2, storage: 3, color: 0xc9302c, desc: 'Fast and frugal. Made of tissue paper.', icon: '🏎️' },
+  rv: { id: 'rv', name: 'The Rolling Moose', durability: 160, gasUse: 15, speed: 18, seats: 6, storage: 16, color: 0xd9c9a3, desc: 'A house on wheels. Terrible mileage, wonderful trunk.', icon: '🚐' },
+  police: { id: 'police', name: 'Police Cruiser', durability: 120, gasUse: 9, speed: 25, seats: 4, storage: 6, color: 0x2c3e50, desc: 'Siren disconnected, pursuit engine intact. Has a cage for the shopping.', icon: '🚓' },
 };
 
 // -------------------------------------------------------------- ZOMBIES ----
@@ -812,6 +1044,90 @@ export const ROAD_EVENTS = [
       { label: 'Leave 5 food as an offering', tag: 'Faith', hint: 'Needs 5 food', disabled: (s) => (s.supplies.food < 5 ? 'Needs 5 food' : null), resolve: () => ({ text: 'The wind picks up. A loose brick in the shrine reveals a tin box with a medkit, ammo, and a coupon for discounted gas. The legend provides.', effects: { food: -5, med: 1, ammoPistol: 4, gas: 10, morale: 2 }, tone: 'good' }) },
       { label: 'Pay your respects and take a puck', tag: 'Fun', resolve: () => ({ text: 'You take a puck and promise to score one for the road. Everyone cheers. It is a weird, wonderful moment.', effects: { morale: 1 }, tone: 'good' }) },
       { label: 'Take the offerings', tag: 'Rude', resolve: () => ({ text: 'You grab some canned goods from the shrine. Somewhere, a puck falls off a shelf. You feel a chill.', effects: { food: 3, morale: -1 }, tone: 'neutral' }) },
+    ],
+  }),
+  ev({
+    id: 'car_sick', title: 'Diagnosis: Car Sick', icon: '🤒', tone: 'mystery',
+    text: (s) => `${ctxPick(s)} is looking distinctly green and has started calling the glovebox "the medicine cabinet". A roadside clinic sign promises "WALK-INS WELCOME. NO QUESTIONS. MOSTLY."`,
+    choices: [
+      {
+        label: 'Raid the clinic for antibiotics', tag: 'Medical', hint: 'Medical 3+ · Needs 1 Medkit',
+        disabled: (s) => (s.supplies.med < 1 ? 'Needs a medkit' : null),
+        resolve: (s, ctx) => {
+          if (ctx.check(s, 'medical', 3)) return { text: 'The clinic is picked clean, but you find a sealed course of antibiotics behind a poster of a smiling kidney. The patient recovers, and the rest of the party relaxes.', effects: { med: -1, heal: 2, morale: 1 }, tone: 'good' };
+          return { text: 'You find cough syrup, expired bandages and a pamphlet about hydration. The patient keeps their medkit and agrees to drink water and complain quietly.', effects: { morale: -1 }, tone: 'bad' };
+        },
+      },
+      { label: 'Let them rest in the back seat', tag: 'Rest', resolve: () => ({ text: 'A nap, a window cracked for fresh apocalyptic air and a strict no-singing policy. Everyone feels a bit better by the next mile marker.', effects: { heal: 1, morale: 1 }, tone: 'good' }) },
+      { label: 'Quarantine them to the roof rack', tag: 'Ruthless', resolve: () => ({ text: 'Fresh air is the best medicine, or at least it is very loud. The patient arrives cold and furious. Nobody else catches anything.', effects: { hurt: 0, morale: -1, gas: 4 }, tone: 'neutral' }) },
+    ],
+  }),
+  ev({
+    id: 'breakdown', title: 'The Old Girl Is Coughing', icon: '🛠️', tone: 'danger',
+    text: (s) => `Black smoke curls out from under the hood of the ${s.car.type === 'rv' ? 'Rolling Moose' : 'car'}. A sign nailed to a fence post reads "IF YOU CAN READ THIS, YOUR WATER PUMP IS GONE."`,
+    choices: [
+      {
+        label: 'Bust out the toolbox and fix it proper', tag: 'Mechanical', hint: 'Mechanical 3+',
+        resolve: (s, ctx) => {
+          if (ctx.check(s, 'mechanical', 3)) return { text: 'A hose here, a zip tie there, and one heartfelt threat. The engine settles into a steady rumble, stronger than before.', effects: { carFix: 22, morale: 1 }, tone: 'good' };
+          return { text: 'You fix the smoke by disconnecting whatever was smoking. The car runs, but it is not happy about it.', effects: { carDamage: 8, morale: -1 }, tone: 'bad' };
+        },
+      },
+      {
+        label: 'Sacrifice a spare part and hope', tag: 'Repair', hint: 'Needs 1 spare part',
+        disabled: (s) => (s.supplies.parts < 1 ? 'Needs 1 spare part' : null),
+        resolve: () => ({ text: 'The spare part fits, mostly because you hit it with a hammer until it did. The car lives to drive another stretch.', effects: { parts: -1, carFix: 28 }, tone: 'good' }),
+      },
+      { label: 'Give it five minutes and a stern talking-to', tag: 'Hope', resolve: (s) => ({ text: 'The car responds to neither. It will need proper repairs at the next stop, but at least it still rolls downhill.', effects: { carDamage: 12 }, tone: 'bad' }) },
+    ],
+  }),
+  ev({
+    id: 'romance', title: 'Backseat Chemistry', icon: '💕', tone: 'comedy',
+    text: (s) => `${ctxPick(s)} and ${ctxPickOther(s)} have been sharing a blanket and finishing each other's sentences. The rest of the car has started making gagging noises.`,
+    choices: [
+      {
+        label: 'Encourage the romance', tag: 'Attitude', hint: 'Attitude 4+',
+        resolve: (s, ctx) => {
+          if (ctx.check(s, 'attitude', 4)) return { text: 'A shared bag of stale pretzels becomes a candlelit dinner for two. The morale boost is contagious, even if the kissing noises are not.', effects: { morale: 2 }, tone: 'good' };
+          return { text: 'Your well-meaning comments make it extremely awkward. They now sit at opposite ends of the car, radiating politeness.', effects: { morale: -1 }, tone: 'bad' };
+        },
+      },
+      { label: 'Start a car-wide singalong instead', tag: 'Comedy', resolve: () => ({ text: 'Everyone joins in except the two lovebirds, who sulk beautifully. Morale improves. Dignity does not.', effects: { morale: 1, food: -1 }, tone: 'good' }) },
+      { label: 'Point out that in this economy, heartbreak is a distraction', tag: 'Practical', resolve: () => ({ text: 'Nobody appreciates your realism. There is a long, pointed silence, then someone offers a granola bar and the mood softens.', effects: { morale: -1, food: 2 }, tone: 'neutral' }) },
+    ],
+  }),
+  ev({
+    id: 'toll_shakedown', title: 'The Toll Collectors', icon: '🔫', tone: 'danger',
+    text: () => 'Two pickups idle across both lanes. A man in a fur coat leans out and announces, with enormous formality, that the toll is "everything you can spare, or a very convincing argument."',
+    choices: [
+      {
+        label: 'Flash the badge and claim to be the police', tag: 'Wits', hint: 'Wits 4+',
+        resolve: (s, ctx) => {
+          if (ctx.check(s, 'wits', 4)) return { text: 'Your fake badge is a library card from 2009. It works anyway. They apologize for the inconvenience and hand over some confiscated supplies.', effects: { food: 4, ammoPistol: 5, morale: 1 }, tone: 'good' };
+          return { text: 'They ask to see the badge again. Then they laugh, take a "processing fee", and wave you through.', effects: { food: -3, money: -8 }, tone: 'bad' };
+        },
+      },
+      { label: 'Pay the toll in food', tag: 'Trade', hint: 'Needs 4 food', disabled: (s) => (s.supplies.food < 4 ? 'Needs 4 food' : null), resolve: () => ({ text: 'Four cans of beans change hands. The fur coat gives a small bow. Nobody gets shot.', effects: { food: -4 }, tone: 'neutral' }) },
+      { label: 'Put the pedal down', tag: 'Reckless', resolve: () => ({ text: 'You clip a mirror and scatter a pile of traffic cones. The car gets a fresh scrape, and everyone in it lets out a victorious scream.', effects: { carDamage: 9, morale: 1 }, tone: 'bad' }) },
+      {
+        label: 'Call their bluff', tag: 'Bandit', hint: 'Bandit trait', show: (s) => ctxHasTrait(s, 'bandit'),
+        resolve: () => ({ text: 'You recognize the fur coat: it was yours in a previous life. You explain the unwritten rules of the road. They pay you a commission and apologize.', effects: { food: 5, money: 15 }, tone: 'good' }),
+      },
+    ],
+  }),
+  ev({
+    id: 'new_wheels', title: 'A Second Chance on Four Wheels', icon: '🚗', tone: 'mystery', show: (s) => !!s.car.broken,
+    text: () => 'At the back of a used-car lot, under a tarp and a layer of pollen, a car with actual air in its tires waits for someone with a little luck and a lot of nerve. The dealer is a skeleton in a loud suit. He still wants a signature.',
+    choices: [
+      {
+        label: 'Negotiate with the skeleton', tag: 'Attitude', hint: 'Attitude 4+',
+        resolve: (s, ctx) => {
+          if (ctx.check(s, 'attitude', 4)) { s.car.broken = false; s.car.durability = Math.round(s.car.maxDurability * 0.72); return { text: 'He accepts a post-dated check and a firm handshake. The lot has new wheels! (Car restored to 72% condition.)', effects: { morale: 2 }, tone: 'good' }; }
+          return { text: 'The skeleton bolts upright and you sprint. You leave your wallet in the sales office, but your legs are fine.', effects: { money: -10, morale: -1 }, tone: 'bad' };
+        },
+      },
+      { label: 'Trade gas for the keys', tag: 'Trade', hint: 'Needs 12 gas', disabled: (s) => (s.supplies.gas < 12 ? 'Needs 12 gas' : null), resolve: (s) => { s.car.broken = false; s.car.durability = Math.round(s.car.maxDurability * 0.6); return { text: 'You siphon 12 gas into a lawnmower. The skeleton nods, hands over the keys and goes back to being dead. The car is back on the road at 60% condition.', effects: { gas: -12, morale: 1 }, tone: 'good' }; } },
+      { label: 'Keep walking', tag: 'On foot', resolve: () => ({ text: 'The skeleton waves as you leave. You have made a powerful enemy, or possibly a friend. Hard to tell with skeletons.', effects: {}, tone: 'neutral' }) },
     ],
   }),
 ];

@@ -2,17 +2,17 @@
 const KEYMAP = [
   { // Player 1
     left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'],
-    sprint: ['ShiftLeft'], attack: ['KeyF'], shoot: ['KeyR'], interact: ['KeyE'], dodge: ['Space'], heal: ['KeyH'], squad: ['KeyG'],
+    sprint: ['ShiftLeft'], attack: ['KeyF'], shoot: ['KeyR'], interact: ['KeyE'], dodge: ['Space'], heal: ['KeyH'], squad: ['KeyG'], throw: ['KeyQ'],
   },
   { // Player 2
     left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'],
-    sprint: ['ShiftRight'], attack: ['Comma', 'Numpad1'], shoot: ['Period', 'Numpad2'], interact: ['Slash', 'Numpad0'], dodge: ['ControlRight', 'Numpad3'], heal: ['AltRight', 'Numpad5'], squad: ['Quote', 'Numpad7'],
+    sprint: ['ShiftRight'], attack: ['Comma', 'Numpad1'], shoot: ['Period', 'Numpad2'], interact: ['Slash', 'Numpad0'], dodge: ['ControlRight', 'Numpad3'], heal: ['AltRight', 'Numpad5'], squad: ['Quote', 'Numpad7'], throw: ['Backslash', 'Numpad8'],
   },
-  { left: [], right: [], up: [], down: [], sprint: [], attack: [], shoot: [], interact: [], dodge: [], heal: [], squad: [] },
-  { left: [], right: [], up: [], down: [], sprint: [], attack: [], shoot: [], interact: [], dodge: [], heal: [], squad: [] },
+  { left: [], right: [], up: [], down: [], sprint: [], attack: [], shoot: [], interact: [], dodge: [], heal: [], squad: [], throw: [] },
+  { left: [], right: [], up: [], down: [], sprint: [], attack: [], shoot: [], interact: [], dodge: [], heal: [], squad: [], throw: [] },
 ];
-const ACTIONS = ['attack', 'shoot', 'interact', 'dodge', 'heal', 'squad'];
-const GP_BTN = { attack: 2, shoot: 3, interact: 1, dodge: 0, sprint: 7, sprint2: 5, heal: 12, squad: 13, start: 9 };
+const ACTIONS = ['attack', 'shoot', 'interact', 'dodge', 'heal', 'squad', 'throw'];
+const GP_BTN = { attack: 2, shoot: 3, interact: 1, dodge: 0, sprint: 7, sprint2: 5, heal: 12, squad: 13, throw: 4, start: 9 };
 const PREVENT_CODES = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Slash', 'Quote', 'Comma', 'Period']);
 
 export class Input {
@@ -20,7 +20,7 @@ export class Input {
     this.canvas = canvas;
     this.keys = new Set();
     this.queued = [new Set(), new Set(), new Set(), new Set()];
-    this.touch = { mx: 0, my: 0, attack: false, shoot: false, interact: false, dodge: false, sprint: false, healing: false, squad: false };
+    this.touch = { mx: 0, my: 0, attack: false, shoot: false, interact: false, dodge: false, sprint: false, healing: false, squad: false, throw: false };
     this.touchActive = false;
     this.mouse = { down: [false, false, false], dragging: false, lastX: 0, lastY: 0, moved: 0, dx: 0, dy: 0, pointerId: null };
     this.camDX = 0; this.camDY = 0; this.zoom = 0;
@@ -136,7 +136,7 @@ export class Input {
   }
   releaseTouch() {
     this.touch.mx = 0; this.touch.my = 0;
-    for (const k of ['attack', 'shoot', 'interact', 'dodge', 'sprint', 'healing', 'squad', 'brake', 'boost']) this.touch[k] = false;
+    for (const k of ['attack', 'shoot', 'interact', 'dodge', 'sprint', 'healing', 'squad', 'throw', 'brake', 'boost']) this.touch[k] = false;
     document.querySelectorAll('.touch-btn.pressed').forEach(b => b.classList.remove('pressed'));
   }
 
@@ -152,7 +152,7 @@ export class Input {
       if (!this.gp[i]) { this.gpPrev[i] = {}; continue; }
       const b = gp.buttons;
       const pressed = (idx) => !!(b[idx] && (b[idx].pressed || b[idx].value > 0.5));
-      const now = { attack: pressed(GP_BTN.attack), shoot: pressed(GP_BTN.shoot), interact: pressed(GP_BTN.interact), dodge: pressed(GP_BTN.dodge), sprint: pressed(GP_BTN.sprint) || pressed(GP_BTN.sprint2), heal: pressed(GP_BTN.heal), squad: pressed(GP_BTN.squad), start: pressed(GP_BTN.start) };
+      const now = { attack: pressed(GP_BTN.attack), shoot: pressed(GP_BTN.shoot), interact: pressed(GP_BTN.interact), dodge: pressed(GP_BTN.dodge), sprint: pressed(GP_BTN.sprint) || pressed(GP_BTN.sprint2), heal: pressed(GP_BTN.heal), squad: pressed(GP_BTN.squad), throw: pressed(GP_BTN.throw), start: pressed(GP_BTN.start) };
       const prev = this.gpPrev[i];
       for (const a of ACTIONS) if (now[a] && !prev[a]) this.gpEdges[i].add(a);
       if (now.start && !prev.start) this.queued[i].add('start');

@@ -1,9 +1,10 @@
 // Death Road North — UI flow, screens, co-op HUD, map, events, driving & results.
-import '@fontsource/bebas-neue/400.css';
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
-import '@fontsource/inter/600.css';
-import '@fontsource/inter/700.css';
+import '@fontsource/press-start-2p/400.css';
+import '@fontsource/pixelify-sans/400.css';
+import '@fontsource/pixelify-sans/500.css';
+import '@fontsource/pixelify-sans/600.css';
+import '@fontsource/pixelify-sans/700.css';
+import '@fontsource/vt323/400.css';
 import './style.css';
 import { GameEngine } from './engine.js';
 import { Input } from './input.js';
@@ -65,6 +66,7 @@ function boot() {
 
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape') {
+      if (maker) { closeMaker(false); return; }
       if (screen === 'explore') {
         if (overlay.querySelector('#trade-modal')) closeTrade();
         else if (pauseOpen) closePause();
@@ -113,7 +115,12 @@ function ensureAudio() {
     audio.setMuted(!!meta.settings.muted);
   }
 }
-function saveSettings() { meta.settings.music = audio.musicVol; meta.settings.sfx = audio.sfxVol; meta.settings.muted = !!audio.muted; G.saveMeta(meta); }
+function saveSettings() {
+  meta.settings.music = audio.musicVol; meta.settings.sfx = audio.sfxVol; meta.settings.muted = !!audio.muted;
+  const sh = $('set-shake'); if (sh) meta.settings.shake = +sh.value;
+  const bl = $('set-blood'); if (bl) meta.settings.blood = !!bl.checked;
+  G.saveMeta(meta);
+}
 
 function toast(text, kind = 'info') {
   const box = $('toasts'); if (!box) return;
@@ -125,6 +132,77 @@ function hideHud() { hud.classList.add('hidden'); }
 function escape(s) { return esc(s); }
 
 // ================================================================ TITLE ====
+// Hand-built pixel-art forest backdrop in the spirit of the original title screen:
+// chunky stepped pines, misty green night, a red station wagon and a shambling horde.
+function titleBackdropHtml() {
+  let seed = 90210;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const rects = [];
+  const rect = (x, y, w, h, c, o) => { rects.push(`<rect x="${Math.round(x)}" y="${Math.round(y)}" width="${Math.round(w)}" height="${Math.round(h)}" fill="${c}"${o ? ` opacity="${o}"` : ''}/>`); };
+  // stars
+  for (let i = 0; i < 46; i++) rect(rnd() * 480, rnd() * 120, rnd() < 0.25 ? 2 : 1, 1, rnd() < 0.3 ? '#ffe9a8' : '#bfe6d8', 0.35 + rnd() * 0.55);
+  // blocky moon
+  for (let dy = -13; dy <= 13; dy++) { const half = Math.round(Math.sqrt(169 - dy * dy)); rect(402 - half, 44 + dy, half * 2, 1, '#f3e7b4'); }
+  rect(396, 37, 5, 4, '#d9c98f'); rect(404, 48, 6, 5, '#d9c98f'); rect(392, 50, 3, 3, '#d9c98f');
+  // glow behind the clearing
+  rects.push(`<ellipse cx="240" cy="126" rx="190" ry="96" fill="#2f7a5c" opacity="0.34"/>`);
+  rects.push(`<ellipse cx="240" cy="150" rx="140" ry="54" fill="#4aa377" opacity="0.22"/>`);
+  // distant mist bands
+  for (let i = 0; i < 5; i++) rect(70 + i * 34, 168 + i * 9, 210 - i * 14, 2, '#8fd0b0', 0.09);
+  // stepped pixel pine
+  const pine = (x, baseY, h, w, c, shade) => {
+    const tiers = 7;
+    rect(x - 2, baseY - 12, 4, 12, shade || '#07171a');
+    for (let t = 0; t < tiers; t++) {
+      const k = (t + 1) / tiers;
+      const tw = Math.max(3, Math.round(w * k));
+      const y = Math.round(baseY - 12 - (h - 12) * (t / tiers));
+      const th = Math.ceil((h - 12) / tiers) + 1;
+      rect(x - tw / 2, y, tw, th, c);
+      if (shade && t % 2 === 0) rect(x - tw / 2, y, Math.max(1, Math.round(tw * 0.32)), th, shade);
+    }
+    rect(x - 2, baseY - h - 4, 4, 5, c);
+  };
+  // far tree line
+  for (let x = -6; x < 490; x += 9 + Math.floor(rnd() * 9)) pine(x, 236, 34 + rnd() * 26, 12 + rnd() * 8, '#0b2b2b');
+  // mid forest, both sides of the clearing
+  for (let x = -10; x < 490; x += 14 + Math.floor(rnd() * 14)) {
+    const mid = Math.abs(x - 240);
+    if (mid < 88 && rnd() < 0.72) continue;
+    pine(x, 248 + rnd() * 10, 46 + rnd() * 44, 16 + rnd() * 14, rnd() < 0.5 ? '#0d3330' : '#0f3b34', '#0a2a2a');
+  }
+  // ground
+  rect(0, 246, 480, 24, '#0a2626');
+  rect(0, 250, 480, 2, '#1d4f43', 0.6);
+  for (let i = 0; i < 60; i++) rect(rnd() * 480, 252 + rnd() * 16, 2 + rnd() * 4, 1, rnd() < 0.5 ? '#123a34' : '#17463b', 0.8);
+  // road running toward the horizon
+  rects.push('<polygon points="219,246 261,246 318,270 162,270" fill="#242a3a"/>');
+  rects.push('<polygon points="219,246 222,246 178,270 162,270" fill="#3a4258"/>');
+  rects.push('<polygon points="258,246 261,246 318,270 302,270" fill="#1a1f2e"/>');
+  for (let i = 0; i < 6; i++) { const y = 249 + i * i * 0.7 + i * 2.2, w = 1 + i * 0.8; rect(240 - w / 2, y, Math.max(1, w), 2 + i * 0.4, '#d8bf62'); }
+  // wired fence posts flanking the road
+  for (const [fx, fy, fh] of [[208, 250, 8], [196, 252, 9], [183, 254, 10], [168, 257, 11], [276, 250, 8], [290, 252, 9], [305, 254, 10], [323, 257, 11]]) rect(fx, fy - fh, 2, fh, '#1c2f38');
+  // tiny survivors & zombies on the road
+  const peep = (x, y, body, head, hair) => { rect(x, y, 4, 5, body); rect(x, y - 4, 4, 4, head); rect(x, y - 5, 4, 2, hair); rect(x - 1, y + 1, 1, 3, body); rect(x + 4, y + 1, 1, 3, body); };
+  peep(224, 252, '#b23a3a', '#d9a57a', '#3a2416'); peep(232, 251, '#3f6fb5', '#e0b088', '#c9a23a'); peep(249, 252, '#3d8a55', '#8fae76', '#26381f'); peep(257, 254, '#4a5a7a', '#7e9a6a', '#20261c'); peep(208, 253, '#8a2f4a', '#8fae76', '#2a2f22'); peep(272, 253, '#6a5a8a', '#7e9a6a', '#26221c');
+  // red station wagon with headlights
+  rect(228, 256, 26, 7, '#b4383c'); rect(232, 252, 17, 5, '#c9484a'); rect(234, 253, 5, 3, '#9fd3de'); rect(241, 253, 5, 3, '#9fd3de');
+  rect(227, 259, 2, 2, '#ffe58a'); rect(253, 259, 2, 2, '#ffe58a'); rect(230, 263, 4, 3, '#0b0b10'); rect(248, 263, 4, 3, '#0b0b10');
+  rect(233, 257, 15, 1, '#7a2327'); rect(253, 258, 3, 1, '#e85a50');
+  // foreground framing pines
+  for (const [px, ph, pw] of [[22, 150, 46], [56, 118, 36], [440, 140, 42], [468, 162, 50], [-2, 128, 38], [486, 132, 40]]) pine(px, 276, ph, pw, '#061a1d', '#0a2628');
+  // edge grass tufts
+  for (let i = 0; i < 26; i++) { const gx = rnd() < 0.5 ? rnd() * 120 : 360 + rnd() * 120; rect(gx, 266 + rnd() * 4, 1, 2 + rnd() * 3, '#1b5244'); }
+  return `<svg class="title-bg" viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true">
+    <defs>
+      <linearGradient id="tbSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06121c"/><stop offset="0.45" stop-color="#0b2629"/><stop offset="1" stop-color="#133b34"/></linearGradient>
+      <radialGradient id="tbVig" cx="0.5" cy="0.45" r="0.75"><stop offset="0.45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#03060c" stop-opacity="0.72"/></radialGradient>
+    </defs>
+    <rect width="480" height="270" fill="url(#tbSky)"/>
+    ${rects.join('')}
+    <rect width="480" height="270" fill="url(#tbVig)"/>
+  </svg>`;
+}
 function showTitle() {
   screen = 'title'; input.enabled = false; input.resetTransient(); pauseOpen = false; activeEvent = null;
   driveCtx = null; state = null; loc = null; closeHudExtras();
@@ -135,31 +213,35 @@ function showTitle() {
   const saved = G.hasSavedRun();
   overlay.innerHTML = `
   <div class="screen title-screen">
-    <div class="title-left">
-      <div class="brand-kicker">A 3D CO-OP APOCALYPSE ROAD TRIP</div>
-      <h1 class="logo">DEATH ROAD<span class="l2"><span class="leaf">🍁</span>TO CANADA</span></h1>
-      <p class="tagline">Florida is gone. Canada has maple syrup and, allegedly, zero zombies. <b>Pack the car, grab your crew, and drive north.</b></p>
-      <div class="title-menu">
-        <button class="btn primary" id="btn-new"><span class="ic">🚗</span> NEW ROAD TRIP</button>
-        ${saved ? '<button class="btn" id="btn-continue"><span class="ic">💾</span> CONTINUE RUN</button>' : ''}
-        <button class="btn" id="btn-codex"><span class="ic">🏆</span> PERKS &amp; CODEX</button>
-        <button class="btn" id="btn-how"><span class="ic">📖</span> HOW TO PLAY</button>
-        <button class="btn ghost" id="btn-settings"><span class="ic">⚙️</span> SETTINGS</button>
+    ${titleBackdropHtml()}
+    <div class="title-center">
+      <div class="logo" aria-label="Death Road to Canada">
+        <span class="logo-l1">DEATH ROAD</span>
+        <span class="logo-to">TO</span>
+        <span class="logo-l2">CANADA</span>
       </div>
-    </div>
-    <div class="title-foot">
+      <div class="title-tag">3D CO-OP ZOMBIE APOCALYPSE ROAD TRIP</div>
+      <nav class="title-menu">
+        <button class="btn primary title-btn" id="btn-new">START GAME</button>
+        ${saved ? '<button class="btn title-btn" id="btn-continue">CONTINUE RUN</button>' : ''}
+        <button class="btn title-btn" id="btn-maker">CUSTOM CHARACTERS</button>
+        <button class="btn title-btn" id="btn-codex">UNLOCKS &amp; CODEX</button>
+        <button class="btn title-btn" id="btn-how">HOW TO PLAY</button>
+        <button class="btn title-btn" id="btn-settings">SETTINGS</button>
+      </nav>
       <div class="title-stats">
-        <div class="stat-chip"><div class="v">${meta.bestScore || 0}</div><div class="k">Best score</div></div>
-        <div class="stat-chip"><div class="v">${meta.zombo || 0}</div><div class="k">Zombo pts</div></div>
-        <div class="stat-chip"><div class="v">${meta.wins || 0}</div><div class="k">Canada reached</div></div>
-        <div class="stat-chip"><div class="v">${meta.runs || 0}</div><div class="k">Runs</div></div>
-        <div class="stat-chip"><div class="v">${Math.round(meta.bestDistance || 0)} km</div><div class="k">Furthest</div></div>
+        <div class="stat-chip"><div class="v">${meta.bestScore || 0}</div><div class="k">BEST</div></div>
+        <div class="stat-chip"><div class="v">${meta.zombo || 0}</div><div class="k">ZOMBO</div></div>
+        <div class="stat-chip"><div class="v">${meta.wins || 0}</div><div class="k">CANADA</div></div>
+        <div class="stat-chip"><div class="v">${meta.runs || 0}</div><div class="k">RUNS</div></div>
+        <div class="stat-chip"><div class="v">${Math.round(meta.bestDistance || 0)}<small>km</small></div><div class="k">FURTHEST</div></div>
       </div>
-      <div class="title-hint"><b>Local 4-player co-op:</b> P1 uses WASD + mouse · P2 uses arrows + <b>, . /</b> · P3 &amp; P4 use gamepads. Touch controls appear on phones and tablets. Sound on recommended.</div>
     </div>
+    <div class="title-hint">P1 WASD + MOUSE · P2 ARROWS + , . / · P3-P4 GAMEPADS · TOUCH ON MOBILE</div>
   </div>`;
   $('btn-new').onclick = () => { ensureAudio(); showSetup(); };
   const bc = $('btn-continue'); if (bc) bc.onclick = () => continueRun();
+  $('btn-maker').onclick = () => openMaker('title');
   $('btn-codex').onclick = () => { codexFrom = 'title'; showCodex('perks'); };
   $('btn-how').onclick = () => { codexFrom = 'title'; showCodex('how'); };
   $('btn-settings').onclick = () => openSettings();
@@ -253,17 +335,27 @@ function audioSlidersHtml() {
     <div class="field"><label>Sound effects volume</label><input type="range" min="0" max="1" step="0.05" value="${audio.sfxVol}" id="set-sfx" style="width:100%"></div>
     <button class="btn small" id="set-mute">${audio.muted ? '🔇 Unmute' : '🔊 Mute all'}</button>`;
 }
+function gameplaySettingsHtml() {
+  const sh = typeof meta.settings.shake === 'number' ? meta.settings.shake : 1;
+  return `<div class="field"><label>Screen shake <small>${Math.round(sh * 100)}%</small></label><input type="range" min="0" max="2" step="0.1" value="${sh}" id="set-shake" style="width:100%"></div>
+    <label class="check-row"><input type="checkbox" id="set-blood" ${meta.settings.blood === false ? '' : 'checked'}> <span>Blood & gore particles</span></label>`;
+}
 function bindAudioSliders(onChange) {
   const m = $('set-music'), s = $('set-sfx'), mu = $('set-mute');
   if (m) m.oninput = () => { ensureAudio(); audio.setVolumes(+m.value, audio.sfxVol); saveSettings(); };
   if (s) s.oninput = () => { ensureAudio(); audio.setVolumes(audio.musicVol, +s.value); saveSettings(); if (onChange) audio.play('hit', { volume: 0.4 }); };
   if (mu) mu.onclick = () => { ensureAudio(); audio.setMuted(!audio.muted); saveSettings(); onChange && onChange(); };
+  const sh = $('set-shake'), bl = $('set-blood');
+  if (sh) sh.oninput = () => { saveSettings(); const lab = sh.closest('.field')?.querySelector('small'); if (lab) lab.textContent = `${Math.round(+sh.value * 100)}%`; };
+  if (bl) bl.onchange = () => saveSettings();
 }
 function openSettings() {
   overlay.className = '';
   overlay.innerHTML = `<div class="modal-back" id="set-back"><div class="modal" style="width:min(460px,100%)">
     <div class="modal-head"><div><div class="modal-kicker">OPTIONS</div><div class="modal-title">SETTINGS</div></div><button class="modal-x" id="set-close">✕</button></div>
     ${audioSlidersHtml()}
+    <div class="settings-sep"></div>
+    ${gameplaySettingsHtml()}
     <p class="note" style="margin-top:12px">Touch controls: ${IS_TOUCH ? 'ON' : 'OFF'} (auto-detected from your device). Progress and settings are saved locally in this browser.</p>
   </div></div>`;
   $('set-close').onclick = () => showTitle();
@@ -294,14 +386,256 @@ function showSetup() {
 function previewChar(cfg, idx) {
   try { return G.createCharacter({ name: cfg.name || 'Survivor', look: cfg.look, stats: cfg.stats, perk: cfg.perk, trait: cfg.trait, kit: cfg.kit }, meta, { playerIndex: idx }); } catch { return null; }
 }
-function avatarHtml(look) {
+// Piece together a low-res pixel survivor portrait in the spirit of the original Character Maker.
+function pixelAvatarHtml(look, size = 'small') {
   const l = look || {};
-  return `<div class="avatar" style="background:linear-gradient(180deg, #2a3550, #171e30)">
-    <div class="a-body" style="background:${esc(l.shirtColor || '#c0392b')}"></div>
-    <div class="a-face" style="background:${esc(l.skin || '#e0a77c')}"></div>
-    <div class="a-hat" style="background:${esc(l.hairStyle === 'bald' ? l.skin : l.hairColor)}"></div>
-    <div class="a-eyes"></div>
+  const hair = l.hairStyle || 'short';
+  const acc = l.accessory || 'none';
+  const pz = Number(l.size) || 1;
+  return `<div class="pixel-avatar ${size}" style="--skin:${esc(l.skin || '#e0a77c')};--hair:${esc(l.hairColor || '#3b2416')};--shirt:${esc(l.shirtColor || '#c0392b')};--pants:${esc(l.pantsColor || '#27364d')};--accent:${esc(l.accent || '#e0b23a')};--pz:${pz}">
+    <div class="pix-floor"></div>
+    <div class="pix-person">
+      ${acc === 'backpack' ? '<div class="px px-pack"></div>' : ''}
+      <div class="px px-head">
+        <div class="px px-hair hair-${esc(hair)}"></div>
+        <div class="px px-face"></div>
+        <div class="px px-eyes ${acc === 'glasses' ? 'px-glasses' : acc === 'sunglasses' ? 'px-sunglasses' : ''}"></div>
+        ${acc === 'headband' ? '<div class="px px-band"></div>' : ''}
+        ${acc === 'flower' ? '<div class="px px-flower"></div>' : ''}
+        ${acc === 'eye-patch' ? '<div class="px px-patch"></div>' : ''}
+        ${acc === 'cap' ? '<div class="px px-capbrim"></div>' : ''}
+      </div>
+      <div class="px px-torso"></div>
+      <div class="px px-arm l"></div>
+      <div class="px px-arm r"></div>
+      <div class="px px-legs"><div class="px px-leg l"></div><div class="px px-leg r"></div></div>
+      ${acc === 'scarf' ? '<div class="px px-scarf"></div>' : ''}
+    </div>
   </div>`;
+}
+function avatarHtml(look) { return pixelAvatarHtml(look, 'small'); }
+
+// ======================================================= CHARACTER MAKER ====
+const MK_SIZES = [0.9, 0.94, 0.97, 1, 1.04, 1.08, 1.12];
+const MK_ACCENTS = ['#e0b23a', '#e02f45', '#2f6fb5', '#4fd48f', '#ff8a3a', '#b58cff', '#f2e6c8', '#4a5a6a'];
+let maker = null;
+
+function makerOptions() {
+  const hairAll = G.availableLooks(meta, 'hairStyles');
+  const accAll = G.availableLooks(meta, 'accessories');
+  return {
+    hairAll,
+    hairOpts: hairAll.filter(h => h !== 'cap' && h !== 'beanie'),
+    hatOpts: ['none', ...hairAll.filter(h => h === 'cap' || h === 'beanie')],
+    accAll,
+    shadeOpts: ['none', ...accAll.filter(a => a === 'glasses' || a === 'sunglasses')],
+    extraOpts: ['none', ...accAll.filter(a => a !== 'glasses' && a !== 'sunglasses')],
+  };
+}
+function cycleList(arr, cur, dir) {
+  if (!arr.length) return cur;
+  let i = arr.indexOf(cur); if (i < 0) i = 0;
+  return arr[(i + dir + arr.length) % arr.length];
+}
+function openMaker(from = 'setup') {
+  ensureAudio();
+  const cfg = from === 'setup' ? setup.chars[setup.tab] : newPlayerCfg(0);
+  cfg.look = { ...(cfg.look || D.randomLook(Math.random)) };
+  if (cfg.look.size === undefined) cfg.look.size = 1;
+  if (!cfg.look.accent) cfg.look.accent = '#e0b23a';
+  const o = makerOptions();
+  if (!o.hairAll.includes(cfg.look.hairStyle)) cfg.look.hairStyle = 'short';
+  if (!o.accAll.includes(cfg.look.accessory || 'none')) cfg.look.accessory = 'none';
+  if (!cfg.trait || !D.TRAITS.some(t => t.id === cfg.trait && G.traitAvailable(meta, t))) cfg.trait = 'practical';
+  maker = { from, cfg, tab: 'head', id: cfg.customId || null, showSaved: false, hairBase: ['cap', 'beanie'].includes(cfg.look.hairStyle) ? 'short' : cfg.look.hairStyle };
+  renderMaker();
+}
+function applyMakerArrow(key, dir) {
+  const look = maker.cfg.look; const o = makerOptions();
+  const sw = (arr, v) => cycleList(arr, v, dir);
+  switch (key) {
+    case 'hair': {
+      const cur = o.hairOpts.includes(maker.hairBase) ? maker.hairBase : (o.hairOpts.includes(look.hairStyle) ? look.hairStyle : o.hairOpts[0]);
+      const next = sw(o.hairOpts, cur); maker.hairBase = next; look.hairStyle = next; break;
+    }
+    case 'hat': {
+      const curHat = ['cap', 'beanie'].includes(look.hairStyle) ? look.hairStyle : 'none';
+      const next = sw(o.hatOpts, curHat);
+      look.hairStyle = next === 'none' ? (o.hairOpts.includes(maker.hairBase) ? maker.hairBase : (o.hairOpts[0] || 'short')) : next;
+      break;
+    }
+    case 'hairColor': look.hairColor = sw(D.LOOKS.hairColors, look.hairColor); break;
+    case 'skin': look.skin = sw(D.LOOKS.skins, look.skin); break;
+    case 'shirt': look.shirtColor = sw(D.LOOKS.shirtColors, look.shirtColor); break;
+    case 'pants': look.pantsColor = sw(D.LOOKS.pantsColors, look.pantsColor); break;
+    case 'accent': look.accent = sw(MK_ACCENTS, look.accent || MK_ACCENTS[0]); break;
+    case 'shades': {
+      const cur = o.shadeOpts.includes(look.accessory) ? look.accessory : 'none';
+      const next = sw(o.shadeOpts, cur);
+      if (next === 'none') { if (o.shadeOpts.includes(look.accessory)) look.accessory = 'none'; }
+      else look.accessory = next;
+      break;
+    }
+    case 'extra': {
+      const cur = o.extraOpts.includes(look.accessory) ? look.accessory : 'none';
+      const next = sw(o.extraOpts, cur);
+      if (next === 'none') { if (o.extraOpts.includes(look.accessory)) look.accessory = 'none'; }
+      else look.accessory = next;
+      break;
+    }
+    case 'size': {
+      const cur = MK_SIZES.indexOf(look.size); const next = MK_SIZES[(Math.max(0, cur) + dir + MK_SIZES.length) % MK_SIZES.length];
+      look.size = next; break;
+    }
+  }
+}
+function randomizeMaker() {
+  const cfg = maker.cfg; const o = makerOptions();
+  const look = D.randomLook(Math.random);
+  if (!o.hairAll.includes(look.hairStyle)) look.hairStyle = 'short';
+  if (!o.accAll.includes(look.accessory)) look.accessory = 'none';
+  look.size = MK_SIZES[Math.floor(Math.random() * MK_SIZES.length)];
+  look.accent = MK_ACCENTS[Math.floor(Math.random() * MK_ACCENTS.length)];
+  cfg.name = D.randomName(Math.random);
+  cfg.look = look; cfg.customId = null; maker.id = null; maker.showSaved = false;
+  maker.hairBase = ['cap', 'beanie'].includes(look.hairStyle) ? 'short' : look.hairStyle;
+}
+function saveMakerChar() {
+  const entry = G.saveCustomChar(meta, maker.cfg, maker.id || undefined);
+  G.saveMeta(meta); maker.id = entry.id; maker.cfg.customId = entry.id; maker.showSaved = true;
+  audio.play('levelup', { volume: 0.45 }); toast(`Saved "${entry.name}" to your survivor roster.`, 'good');
+  renderMaker();
+}
+function applySavedChar(id) {
+  const c = (meta.customChars || []).find(x => x.id === id); if (!c || !maker) return;
+  const cfg = maker.cfg;
+  cfg.name = c.name; cfg.look = { ...c.look, size: c.look.size ?? 1, accent: c.look.accent || '#e0b23a' };
+  cfg.stats = { ...(c.stats || {}) }; cfg.perk = c.perk; cfg.trait = c.trait; cfg.kit = c.kit; cfg.customId = c.id;
+  maker.id = c.id; maker.hairBase = ['cap', 'beanie'].includes(cfg.look.hairStyle) ? 'short' : cfg.look.hairStyle; maker.showSaved = false;
+  audio.play('pickup'); toast(`Loaded ${c.name}.`, 'good'); renderMaker();
+}
+function closeMaker(use) {
+  if (!maker) return; const m = maker; maker = null;
+  if (m.from === 'setup') { renderSetup(); return; }
+  if (!use) { showTitle(); return; }
+  if (!setup) initSetup();
+  setup.chars[0] = { ...m.cfg, look: { ...m.cfg.look }, stats: { ...m.cfg.stats } };
+  setup.tab = 0; showSetup();
+}
+function renderMaker() {
+  if (!maker) return;
+  const scroll = $('maker-modal')?.scrollTop || 0;
+  const { cfg, tab } = maker; const look = cfg.look; const o = makerOptions();
+  const idx0 = Math.max(0, setup?.tab ?? 0);
+  const prev = previewChar(cfg, maker.from === 'setup' ? idx0 : 0);
+  const unlockedPerks = D.PERKS.filter(p => meta.unlocked.includes(p.id));
+  const traits = D.TRAITS.filter(t => G.traitAvailable(meta, t));
+  if (!traits.some(t => t.id === cfg.trait)) cfg.trait = 'practical';
+  const swatch = (c) => `<span class="mk-swatch" style="background:${esc(c)}"></span>`;
+  const idxOf = (arr, v) => `${Math.max(0, arr.indexOf(v)) + 1}/${arr.length}`;
+  const hairName = (h) => D.LOOK_LABELS.hairStyles[h] || h;
+  const accName = (a) => D.LOOK_LABELS.accessories[a] || a;
+  const step = (key, label, html, on = false) => `<div class="mk-step ${on ? 'set' : ''}"><button type="button" class="mk-arrow" data-mk="${key}" data-dir="-1" aria-label="${label} previous">◀</button><div class="mk-val"><span class="mk-label">${label}</span><span class="mk-show">${html}</span></div><button type="button" class="mk-arrow" data-mk="${key}" data-dir="1" aria-label="${label} next">▶</button></div>`;
+  const isHat = ['cap', 'beanie'].includes(look.hairStyle);
+  const curHair = o.hairOpts.includes(maker.hairBase) ? maker.hairBase : (o.hairOpts.includes(look.hairStyle) ? look.hairStyle : (o.hairOpts[0] || 'short'));
+  const curHat = isHat ? look.hairStyle : 'none';
+  const curShade = o.shadeOpts.includes(look.accessory) ? look.accessory : 'none';
+  const curExtra = o.extraOpts.includes(look.accessory) ? look.accessory : 'none';
+  const sizeIdx = Math.max(0, MK_SIZES.indexOf(look.size));
+  const accentIdx = Math.max(0, MK_ACCENTS.indexOf(look.accent || MK_ACCENTS[0]));
+
+  let grid = '';
+  if (tab === 'head') {
+    grid = [
+      step('hair', 'HAIR', esc(hairName(curHair))),
+      step('hairColor', 'HAIR CLR', `${swatch(look.hairColor)}<span>${idxOf(D.LOOKS.hairColors, look.hairColor)}</span>`),
+      step('skin', 'SKIN', `${swatch(look.skin)}<span>${idxOf(D.LOOKS.skins, look.skin)}</span>`),
+      step('hat', 'HAT', esc(curHat === 'none' ? 'None' : hairName(curHat)), curHat !== 'none'),
+      step('shades', 'SHADES', esc(curShade === 'none' ? 'None' : accName(curShade)), curShade !== 'none'),
+      step('extra', 'EXTRA', esc(curExtra === 'none' ? 'None' : accName(curExtra)), curExtra !== 'none'),
+    ].join('');
+  } else {
+    grid = [
+      step('shirt', 'TOP', `${swatch(look.shirtColor)}<span>${idxOf(D.LOOKS.shirtColors, look.shirtColor)}</span>`),
+      step('pants', 'BOTTOMS', `${swatch(look.pantsColor)}<span>${idxOf(D.LOOKS.pantsColors, look.pantsColor)}</span>`),
+      step('accent', 'ACCENT', `${swatch(look.accent)}<span>${accentIdx + 1}/${MK_ACCENTS.length}</span>`),
+      step('size', 'SIZE', `<span>${sizeIdx + 1}/${MK_SIZES.length} · ${Math.round((look.size || 1) * 100)}%</span>`),
+    ].join('');
+  }
+
+  const saved = meta.customChars || [];
+  const savedHtml = maker.showSaved ? `<div class="mk-saved-list">
+    ${saved.length ? saved.map((c, i) => {
+      const pr = D.PERKS.find(p => p.id === c.perk)?.name || 'Survivor';
+      const tr = D.TRAITS.find(t => t.id === c.trait)?.name || '';
+      return `<div class="mk-saved-item ${maker.id === c.id ? 'current' : ''}" data-apply="${esc(c.id)}" title="Load ${esc(c.name)}">
+        <span class="mk-saved-idx">${i + 1}</span>
+        <span class="mk-saved-av">${pixelAvatarHtml(c.look, 'mini')}</span>
+        <span class="nm">${esc(c.name)}<small>${esc(pr)} · ${esc(tr)}</small></span>
+        <button type="button" class="mk-saved-del" data-del="${esc(c.id)}" title="Delete saved survivor">✕</button>
+      </div>`;
+    }).join('') : `<div class="mk-saved-empty">NO SAVED SURVIVORS YET — CUSTOMIZE ONE AND PRESS SAVE.<br>Saved survivors can be met on the road in Familiar Characters mode.</div>`}
+  </div>` : '';
+
+  const statsHtml = prev ? ['strength', 'fitness', 'shooting', 'medical', 'mechanical', 'wits'].map(s => `<span class="mk-stat"><b>${s.slice(0, 3).toUpperCase()}</b>${prev.stats[s]}</span>`).join('') : '';
+
+  overlay.className = '';
+  overlay.innerHTML = `<div class="modal-back maker-back" id="maker-back">
+    <div class="modal maker-modal" id="maker-modal">
+      <div class="mk-title-bar">
+        <button type="button" class="mk-back" id="mk-close">◀ ${maker.from === 'setup' ? 'CREW' : 'BACK'}</button>
+        <div class="mk-title">CUSTOM CHARACTER</div>
+        <button type="button" class="mk-back mk-use-btn" id="mk-use">${maker.from === 'setup' ? 'DONE ✓' : 'USE IN CREW ▶'}</button>
+      </div>
+      <div class="mk-top">
+        <div class="mk-portrait">
+          ${pixelAvatarHtml(look, 'large')}
+          <div class="mk-mode-tabs">
+            <button type="button" class="mk-toggle ${tab === 'head' ? 'sel' : ''}" data-mk-tab="head">HEAD</button>
+            <button type="button" class="mk-toggle ${tab === 'body' ? 'sel' : ''}" data-mk-tab="body">BODY</button>
+          </div>
+        </div>
+        <div class="mk-fields">
+          <div class="mk-field"><label for="mk-name">NAME</label><input class="mk-input" id="mk-name" maxlength="22" value="${esc(cfg.name)}" placeholder="Survivor name" autocomplete="off"></div>
+          <div class="mk-field"><label for="mk-perk">PERK</label><select class="mk-input" id="mk-perk">${unlockedPerks.map(p => { const lv = G.perkLevel(meta, p.id); return `<option value="${p.id}" ${cfg.perk === p.id ? 'selected' : ''}>${p.icon} ${esc(p.name)} Lv${lv}</option>`; }).join('')}</select></div>
+          <div class="mk-field"><label for="mk-trait">TRAIT</label><select class="mk-input" id="mk-trait">${traits.map(t => `<option value="${t.id}" ${cfg.trait === t.id ? 'selected' : ''}>${t.icon} ${esc(t.name)}</option>`).join('')}</select></div>
+          <div class="mk-field"><label for="mk-kit">KIT</label><select class="mk-input" id="mk-kit">${D.KITS.map(k => `<option value="${k.id}" ${cfg.kit === k.id ? 'selected' : ''}>${k.icon} ${esc(k.name)}</option>`).join('')}</select></div>
+          <div class="mk-desc" id="mk-desc">${esc(D.PERKS.find(p => p.id === cfg.perk)?.desc?.[Math.max(0, G.perkLevel(meta, cfg.perk) - 1)] || '')}</div>
+          <div class="mk-stats">${statsHtml}<span class="mk-stat hp"><b>HP</b>${prev?.maxHp ?? 3}</span></div>
+        </div>
+      </div>
+      <div class="mk-section-bar">${tab === 'head' ? 'HEAD SETTINGS' : 'BODY SETTINGS'}</div>
+      <div class="mk-settings">${grid}</div>
+      <div class="mk-saved-bar">
+        <button type="button" class="mk-big-btn" id="mk-random">🎲 RANDOM</button>
+        <button type="button" class="mk-big-btn" id="mk-save">⬇ SAVE</button>
+        <button type="button" class="mk-big-btn ${maker.showSaved ? 'sel' : ''}" id="mk-load">⬆ LOAD (${saved.length})</button>
+      </div>
+      ${savedHtml}
+    </div>
+  </div>`;
+
+  const modal = $('maker-modal'); if (modal) modal.scrollTop = scroll;
+  $('mk-close').onclick = () => closeMaker(false);
+  $('mk-use').onclick = () => closeMaker(true);
+  $('maker-back').addEventListener('pointerdown', (e) => { if (e.target === $('maker-back')) closeMaker(false); });
+  overlay.querySelectorAll('[data-mk-tab]').forEach(b => b.onclick = () => { maker.tab = b.dataset.mkTab; renderMaker(); });
+  overlay.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => { applyMakerArrow(b.dataset.mk, +b.dataset.dir); renderMaker(); });
+  $('mk-name').oninput = (e) => { maker.cfg.name = e.target.value; };
+  $('mk-perk').onchange = (e) => { maker.cfg.perk = e.target.value; renderMaker(); };
+  $('mk-trait').onchange = (e) => { maker.cfg.trait = e.target.value; renderMaker(); };
+  $('mk-kit').onchange = (e) => { maker.cfg.kit = e.target.value; renderMaker(); };
+  $('mk-random').onclick = () => { randomizeMaker(); renderMaker(); };
+  $('mk-save').onclick = () => saveMakerChar();
+  $('mk-load').onclick = () => { maker.showSaved = !maker.showSaved; renderMaker(); };
+  overlay.querySelectorAll('[data-apply]').forEach(el => el.onclick = (e) => {
+    if (e.target.closest('[data-del]')) return;
+    applySavedChar(el.dataset.apply);
+  });
+  overlay.querySelectorAll('[data-del]').forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    if (G.deleteCustomChar(meta, b.dataset.del)) { G.saveMeta(meta); if (maker.id === b.dataset.del) maker.id = null; audio.play('deny'); toast('Saved survivor deleted.', 'info'); renderMaker(); }
+  });
 }
 function renderSetup() {
   const root = $('setup-screen'); if (!root) return;
@@ -351,7 +685,10 @@ function renderSetup() {
             ${colorRow('shirtColor', 'Shirt')}
             ${colorRow('pantsColor', 'Pants')}
             ${lookRow('accessory', 'Extra', `<span>${esc(D.LOOK_LABELS.accessories[look.accessory] || look.accessory)}</span>`)}
-            <button class="btn small" id="char-random" style="margin-top:4px">🎲 Randomize survivor</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+              <button class="btn small" id="char-random">🎲 Randomize survivor</button>
+              <button class="btn small amber" id="char-maker">✏️ Character Maker</button>
+            </div>
           </div>
         </div>
       </div>
@@ -397,12 +734,14 @@ function renderSetup() {
     renderSetup();
   });
   $('char-random').onclick = () => { const n = newPlayerCfg(setup.tab); setup.chars[setup.tab] = n; renderSetup(); };
+  $('char-maker').onclick = () => openMaker('setup');
   $('setup-start').onclick = () => startRunFromSetup();
 }
 function startRunFromSetup() {
   ensureAudio();
   const players = setup.chars.slice(0, setup.players).map((c) => ({
     name: (c.name || 'Survivor').trim().slice(0, 22) || 'Survivor', look: { ...c.look }, stats: { ...c.stats }, perk: c.perk, trait: c.trait || 'practical', kit: c.kit,
+    ...(c.customId ? { customId: c.customId } : {}),
   }));
   state = G.newRun({ difficulty: setup.difficulty, players, addCompanion: setup.players === 1, carId: setup.carId, meta, companionCfg: setup.players === 1 ? null : null });
   G.saveRun(state);
@@ -584,7 +923,7 @@ function openMapMenu() {
 function openSettingsFromMap() {
   const mb = document.createElement('div'); mb.className = 'modal-back'; mb.id = 'map-set-modal';
   mb.innerHTML = `<div class="modal" style="width:min(460px,100%)"><div class="modal-head"><div><div class="modal-kicker">OPTIONS</div><div class="modal-title">SETTINGS</div></div><button class="modal-x" id="ms-x">✕</button></div>
-    ${audioSlidersHtml()}<p class="note" style="margin-top:12px">Changes apply immediately and are saved to your profile.</p></div>`;
+    ${audioSlidersHtml()}<div class="settings-sep"></div>${gameplaySettingsHtml()}<p class="note" style="margin-top:12px">Changes apply immediately and are saved to your profile.</p></div>`;
   overlay.appendChild(mb);
   $('ms-x').onclick = () => mb.remove();
   bindAudioSliders(() => { $('ms-x').click(); openSettingsFromMap(); });
@@ -629,10 +968,12 @@ function renderPartyHud() {
 }
 function renderHudSupplies() {
   const hs = $('hud-supplies'); if (!hs || !state) return;
+  const thrown = Object.values(D.THROWABLES).filter(t => (state.throwables?.[t.id] || 0) > 0)
+    .map(t => `<span class="sup throw" title="${esc(t.name)}"><span class="i">${t.icon}</span><b>${state.throwables[t.id]}</b></span>`).join('');
   hs.innerHTML = SUPPLIES.filter(([k]) => ['food', 'gas', 'med', 'money', 'parts', 'ammoPistol', 'ammoRifle', 'shells'].includes(k)).map(([k, ic, label]) => {
     const v = state.supplies[k] || 0; if (['ammoRifle', 'shells'].includes(k) && v === 0 && !state.party.some(c => c.gun && D.WEAPONS[c.gun.id].ammo === k)) return '';
     return `<span class="sup" title="${label}"><span class="i">${ic}</span><b>${v}</b></span>`;
-  }).join('');
+  }).join('') + thrown;
 }
 function updateStaminaBars() {
   if (!engine.entities) return;
@@ -1007,7 +1348,7 @@ function openPause() {
     <div class="modal-head"><div><div class="modal-kicker">${inDrive ? 'ON THE ROAD' : esc(loc?.title || '').toUpperCase()}</div><div class="modal-title">PAUSED</div></div></div>
     <div class="pause-grid">
       <button class="btn primary" id="pause-resume">▶ Resume</button>
-      <button class="btn" id="pause-settings">⚙️ Audio settings</button>
+      <button class="btn" id="pause-settings">⚙️ Settings</button>
       <button class="btn" id="pause-help">🎮 Controls</button>
       <button class="btn danger" id="pause-quit">🏠 Save &amp; Quit to Menu</button>
     </div>
@@ -1016,8 +1357,8 @@ function openPause() {
   </div>`;
   overlay.appendChild(mb);
   $('pause-resume').onclick = () => closePause();
-  $('pause-settings').onclick = () => { const ex = $('pause-extra'); ex.innerHTML = `<div class="card" style="background:var(--panel2);margin-top:4px">${audioSlidersHtml()}</div>`; bindAudioSliders(() => openPauseRefresh()); };
-  $('pause-help').onclick = () => { const ex = $('pause-extra'); ex.innerHTML = `<div class="card" style="background:var(--panel2);margin-top:4px"><div class="note" style="line-height:1.75"><b style="color:var(--amber2)">P1</b> WASD move · F/LMB melee · R/RMB shoot · E use · Space dodge · Shift sprint · H heal · G squad · Z/X camera<br><b style="color:var(--amber2)">P2</b> Arrows · , melee · . shoot · / use · RCtrl dodge · RShift sprint · RAlt heal<br><b style="color:var(--amber2)">Gamepads</b> Stick move · X melee · Y shoot · B use · A dodge · RT sprint · D-pad ↑ heal · D-pad ↓ squad · RB/Start pause</div></div>`; };
+  $('pause-settings').onclick = () => { const ex = $('pause-extra'); ex.innerHTML = `<div class="card" style="background:var(--panel2);margin-top:4px">${audioSlidersHtml()}<div class="settings-sep"></div>${gameplaySettingsHtml()}</div>`; bindAudioSliders(() => openPauseRefresh()); };
+  $('pause-help').onclick = () => { const ex = $('pause-extra'); ex.innerHTML = `<div class="card" style="background:var(--panel2);margin-top:4px"><div class="note" style="line-height:1.75"><b style="color:var(--amber2)">P1</b> WASD move · F/LMB melee · R/RMB shoot · Q throw · E use · Space dodge · Shift sprint · H heal · G squad · Z/X camera<br><b style="color:var(--amber2)">P2</b> Arrows · , melee · . shoot · \\\\ throw · / use · RCtrl dodge · RShift sprint · RAlt heal<br><b style="color:var(--amber2)">Gamepads</b> Stick move · X melee · Y shoot · B use · A dodge · LB throw · RT sprint · D-pad ↑ heal · D-pad ↓ squad · Start pause</div></div>`; };
   $('pause-quit').onclick = () => {
     if (screen === 'explore' && state) { try { G.saveRun(state); } catch { /* */ } }
     closePause(false); engine.stop(); showTitle();
@@ -1097,7 +1438,9 @@ const _showResults = showResults;
 showResults = function (sum) { meta._lastSummary = sum; _showResults(sum); };
 
 // ------------------------------------------------------------------ GO! ----
-if (import.meta.env.DEV) {
-  window.__DRN__ = { get state() { return state; }, get engine() { return engine; }, get input() { return input; }, get screen() { return screen; }, get loc() { return loc; } };
-}
+// Runtime verification hook: always available (dev and production builds).
+window.__DRN__ = {
+  get state() { return state; }, get engine() { return engine; }, get input() { return input; },
+  get screen() { return screen; }, get loc() { return loc; }, get meta() { return meta; },
+};
 boot();

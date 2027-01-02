@@ -2,17 +2,18 @@
 import * as THREE from 'three';
 import { buildWorld } from './world.js';
 import { createHumanoid, createDogRig, animateRig, setRigWeapon, flashRig, createCar, setCarLights } from './models.js';
-import { ZOMBIES, WEAPONS, CARS, LOCATIONS, DOG_LOOKS } from './data.js';
+import { ZOMBIES, WEAPONS, CARS, LOCATIONS, DOG_LOOKS, THROWABLES, THROWABLE_IDS } from './data.js';
 import { audio } from './audio.js';
-import { rollContainerLoot, applyItem, itemLabel, makeCtx, attachMeta, damageChar } from './game.js';
+import { rollContainerLoot, applyItem, itemLabel, makeCtx, attachMeta, damageChar, partyCap } from './game.js';
 import { clamp, damp, TAU, angleDelta } from './utils.js';
 import { grassTexture, roadTexture, glowTexture, moonTexture, asphaltTexture } from './textures.js';
 
+// Stylized "Fortnite sunset / Minecraft daylight" skies: saturated, bright, readable.
 const SKIES = {
-  dusk: { top: '#14213f', horizon: '#e9824e', sun: '#ffd27a', sunDir: [-0.42, 0.14, -0.9], fog: '#513f52', fogNear: 44, fogFar: 112, hemiSky: '#9fb6e6', hemiGround: '#4a3b2e', light: '#ffae68', lightPos: [-24, 18, -30], lightInt: 2.4, amb: 0.38, exposure: 1.08, stars: 0.5 },
-  camp: { top: '#0f1a36', horizon: '#c9643f', sun: '#ffb463', sunDir: [0.3, 0.1, -0.95], fog: '#3d3a52', fogNear: 46, fogFar: 116, hemiSky: '#8fa6d8', hemiGround: '#3a2f2a', light: '#ff9e5e', lightPos: [18, 14, -28], lightInt: 2.2, amb: 0.42, exposure: 1.08, stars: 0.7 },
-  border: { top: '#0c1a33', horizon: '#8aa6ca', sun: '#e8f1ff', sunDir: [-0.18, 0.3, -0.94], fog: '#93a9c4', fogNear: 48, fogFar: 122, hemiSky: '#d6e6ff', hemiGround: '#a9b6c6', light: '#dce9ff', lightPos: [22, 28, -20], lightInt: 2.3, amb: 0.55, exposure: 1.02, stars: 0.25 },
-  dawn: { top: '#1a2a52', horizon: '#f2a65a', sun: '#ffe0a0', sunDir: [0.25, 0.1, -0.96], fog: '#6b5a66', fogNear: 46, fogFar: 120, hemiSky: '#b6c8f0', hemiGround: '#4c3e34', light: '#ffd09a', lightPos: [20, 16, -32], lightInt: 2.3, amb: 0.45, exposure: 1.05, stars: 0.4 },
+  dusk: { top: '#2b46b8', horizon: '#ff8a5c', sun: '#ffe680', sunDir: [-0.42, 0.14, -0.9], fog: '#7f6bb8', fogNear: 58, fogFar: 142, hemiSky: '#cfe0ff', hemiGround: '#7a6a8e', light: '#ffd49a', lightPos: [-24, 22, -30], lightInt: 3.1, amb: 0.8, exposure: 1.18, stars: 0.45 },
+  camp: { top: '#3a35a8', horizon: '#ff7a6e', sun: '#ffd98a', sunDir: [0.3, 0.1, -0.95], fog: '#8466a8', fogNear: 58, fogFar: 140, hemiSky: '#d4ccff', hemiGround: '#7e6582', light: '#ffb680', lightPos: [18, 20, -28], lightInt: 3.0, amb: 0.8, exposure: 1.18, stars: 0.65 },
+  border: { top: '#2f7de0', horizon: '#c9ecff', sun: '#ffffff', sunDir: [-0.18, 0.3, -0.94], fog: '#a8d2f5', fogNear: 70, fogFar: 168, hemiSky: '#eaf4ff', hemiGround: '#a8c490', light: '#fff7e0', lightPos: [22, 30, -20], lightInt: 3.0, amb: 0.95, exposure: 1.16, stars: 0.0 },
+  dawn: { top: '#3b4bb8', horizon: '#ffa45c', sun: '#ffe6a8', sunDir: [0.25, 0.1, -0.96], fog: '#8f78b8', fogNear: 60, fogFar: 148, hemiSky: '#d8d4ff', hemiGround: '#8e7488', light: '#ffe0b0', lightPos: [20, 22, -32], lightInt: 3.0, amb: 0.82, exposure: 1.16, stars: 0.4 },
 };
 
 function buildSky(scene, cfg, radius = 300) {
@@ -53,7 +54,7 @@ function setupLights(scene, cfg) {
   const hemi = new THREE.HemisphereLight(new THREE.Color(cfg.hemiSky), new THREE.Color(cfg.hemiGround), 1.05); scene.add(hemi);
   const sun = new THREE.DirectionalLight(new THREE.Color(cfg.light), cfg.lightInt);
   sun.position.set(...cfg.lightPos); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   const c = sun.shadow.camera; c.left = -36; c.right = 36; c.top = 36; c.bottom = -36; c.near = 1; c.far = 120;
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
   scene.add(sun); scene.add(sun.target);
@@ -91,15 +92,18 @@ export class GameEngine {
   constructor(canvas, floatLayer) {
     this.canvas = canvas;
     this.floatLayer = floatLayer;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    // Stylized blocky pipeline: crisp full-resolution render, nearest-neighbour block
+    // textures (Minecraft), saturated cartoon lighting (Fortnite-esque).
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 700);
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 700);
+    this.pixelScale = 1; this.lowRes = { w: 320, h: 240 };
+    this.resize();
     this.scene = null;
     this.mode = null;
     this.paused = false;
@@ -129,8 +133,8 @@ export class GameEngine {
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    if (this.camera) { this.camera.aspect = w / Math.max(1, h); this.camera.updateProjectionMatrix(); }
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(w, h);
   }
 
@@ -212,12 +216,19 @@ export class GameEngine {
     this.stop();
     this.state = state; this.loc = loc; this.hooks = hooks || {};
     attachMeta(state, this.hooks.meta || { perkXp: {}, unlocked: [] });
+    if (!state.throwables) state.throwables = { grenade: 0, molotov: 0, pipebomb: 0, throwing_axe: 0 };
+    // Good Dog Whistle: if the car was full at the start, the dog joins as soon as a seat opens up.
+    if (state.dogAtStart && state.party.length < partyCap(state)) {
+      state.dogAtStart = false;
+      makeCtx().dog(state);
+      this.hooks.onPartyChanged?.();
+    }
     const cfg = loc.type === 'border' ? SKIES.border : (loc.type === 'camp' || loc.type === 'bandit' || loc.type === 'farm') ? SKIES.camp : SKIES.dusk;
     const scene = new THREE.Scene(); this.scene = scene;
     scene.fog = new THREE.Fog(new THREE.Color(cfg.fog), cfg.fogNear, cfg.fogFar);
     buildSky(scene, cfg, 300); this.lights = setupLights(scene, cfg);
     this.renderer.toneMappingExposure = cfg.exposure;
-    this.camera.fov = 56; this.camera.updateProjectionMatrix();
+    this.camera.fov = 54; this.camera.updateProjectionMatrix();
     audio.setEngine(0, 0);
 
     const world = buildWorld(loc); scene.add(world.group);
@@ -225,8 +236,10 @@ export class GameEngine {
     this.colliders = world.colliders;
     this.t = 0; this.mode = 'explore'; this.paused = false;
     this.entities = []; this.enemies = []; this.particles = []; this.tracers = []; this.floaters = [];
+    this.projectiles = []; this.rings = []; this.flashes = [];
     this.squadHold = false; this.prompt = null; this.finished = false; this.over = false;
-    this.camYaw = 0; this.camPitch = 0.52; this.camDist = 10.5; this.shake = 0; this.hitStop = 0;
+    // Pulled-back stylized three-quarter camera (chunky characters, wide readable arena).
+    this.camYaw = 0; this.camPitch = 0.72; this.camDist = 11.5; this.shake = 0; this.hitStop = 0;
     this.spawnTimer = 2.5; this.spawnBudget = 0; this.siegeActive = false; this.siegeLeft = 0; this.exitOpen = true;
     this.waveT = 0; this.combatT = 0; this.lastHurtT = 0; this.defeatT = 0;
     this.aimPoint = new THREE.Vector3();
@@ -370,7 +383,7 @@ export class GameEngine {
 
   // ---------------------------------------------------------- EFFECTS -----
   _blood(pos, n = 4, color = 0x9c1f1f) {
-    if (!this.scene) return;
+    if (!this.scene || this._settings().blood === false) return;
     for (let i = 0; i < n && this.particles.length < 90; i++) {
       const m = new THREE.Mesh(this._pGeo(), this._pMat(color));
       m.position.set(pos.x + (Math.random() - 0.5) * 0.3, 1.0 + Math.random() * 0.5, pos.z + (Math.random() - 0.5) * 0.3);
@@ -429,14 +442,19 @@ export class GameEngine {
     const dt = Math.min(0.05, Math.max(0.0005, (performance.now() - this.last) / 1000));
     this.last = performance.now();
     try {
-      if (this.mode === 'title') { this._updateTitle(dt); this.renderer.render(this.scene, this.camera); }
-      else if (this.mode === 'explore') {
+      // Mode and scene can change mid-frame (e.g. exploring -> exit -> map), so re-check before rendering.
+      if (this.mode === 'title') {
+        this._updateTitle(dt);
+        if (this.mode === 'title' && this.scene) this.renderer.render(this.scene, this.camera);
+      } else if (this.mode === 'explore') {
         if (!this.paused) this._updateExplore(dt);
-        this._updateFloaters(this.paused ? 0 : dt);
-        this.renderer.render(this.scene, this.camera);
+        if (this.mode === 'explore' && this.scene) {
+          this._updateFloaters(this.paused ? 0 : dt);
+          this.renderer.render(this.scene, this.camera);
+        }
       } else if (this.mode === 'drive') {
         if (!this.paused) { this._updateDrive(dt); this._updateDrivePops(dt); }
-        this.renderer.render(this.dscene, this.camera);
+        if (this.mode === 'drive' && this.dscene) this.renderer.render(this.dscene, this.camera);
       }
       if (this.mode && this.hooks.onFrame && !this.paused) this.hooks.onFrame(dt);
     } catch (err) {
@@ -467,10 +485,15 @@ export class GameEngine {
     this._clearScene();
     this.mode = null; this.paused = false;
     this.entities = []; this.enemies = []; this.particles = []; this.tracers = []; this.floaters = []; this.drivePops = [];
+    this.projectiles = []; this.rings = []; this.flashes = [];
     this.world = null; this.titleRigs = null; this.titleHorde = null; this.titleDog = null;
     this.dscene = null; this.dcar = null; this.obstacles = null;
     audio.setEngine(0, 0);
   }
+
+  // Player options that affect the 3D presentation (set via hooks.meta.settings).
+  _settings() { return (this.hooks && this.hooks.meta && this.hooks.meta.settings) || {}; }
+  _shakeScale() { const v = this._settings().shake; return typeof v === 'number' ? Math.max(0, Math.min(2, v)) : 1; }
 
   // ------------------------------------------------------- EXPLORE LOGIC --
   _updateExplore(dt) {
@@ -479,8 +502,8 @@ export class GameEngine {
     const inp = this.input;
     const cam = inp ? inp.takeCamera() : { dx: 0, dy: 0, zoom: 0 };
     this.camYaw -= cam.dx * 0.006;
-    this.camPitch = clamp(this.camPitch + cam.dy * 0.004, 0.2, 1.18);
-    this.camDist = clamp(this.camDist + cam.zoom * 0.8, 5.5, 18);
+    this.camPitch = clamp(this.camPitch + cam.dy * 0.004, 0.3, 1.25);
+    this.camDist = clamp(this.camDist + cam.zoom * 0.8, 6.5, 19);
     if (inp) inp.update(dt);
 
     const state = this.state, loc = this.loc, world = this.world, colliders = this.colliders;
@@ -503,6 +526,8 @@ export class GameEngine {
     this._updateEnemies(dt);
     // ---- interactables
     this._updateInteract(dt);
+    // ---- throwables, blasts & effects
+    this._updateProjectiles(dt);
     // ---- siege timer & spawning
     this._updateSiege(dt);
 
@@ -554,7 +579,7 @@ export class GameEngine {
       this.camera.position.z = damp(this.camera.position.z, tz2, 9, dt);
     }
     if (this.shake > 0.001) {
-      const s = this.shake; this.shake = Math.max(0, this.shake - dt * 1.8);
+      const s = this.shake * this._shakeScale(); this.shake = Math.max(0, this.shake - dt * 1.8);
       this.camera.position.x += (Math.random() - 0.5) * s * 0.6;
       this.camera.position.y += (Math.random() - 0.5) * s * 0.5;
       this.camera.position.z += (Math.random() - 0.5) * s * 0.6;
@@ -609,6 +634,7 @@ export class GameEngine {
       actions.interact = false; // consumed by _updateInteract later this frame
       actions.dodge = inp.consume(e.playerIndex, 'dodge');
       actions.heal = inp.consume(e.playerIndex, 'heal');
+      actions.throw = inp.consume(e.playerIndex, 'throw');
       if (inp.consume(e.playerIndex, 'squad')) this._squadOrder();
     } else {
       const ai = this._aiParty(e, dt);
@@ -621,8 +647,11 @@ export class GameEngine {
       e.healT -= dt;
       if (e.healT <= 0) {
         if (char.hp < char.maxHp && this.state.supplies.med > 0) {
-          this.state.supplies.med -= 1; char.hp = Math.min(char.maxHp, char.hp + 1);
-          audio.play('heal'); this._floater(p, '+1 HP', '#7dffa8'); this.hooks.onHud?.();
+          this.state.supplies.med -= 1;
+          const healAmt = 1 + clamp(Math.round(char.mod?.heal || 0), 0, 3);
+          const gained = Math.min(healAmt, char.maxHp - char.hp);
+          char.hp += gained;
+          audio.play('heal'); this._floater(p, `+${gained} HP`, '#7dffa8'); this.hooks.onHud?.();
         }
       }
       this._animateEntity(e, dt, 0, 0, {});
@@ -644,17 +673,23 @@ export class GameEngine {
       const l2 = Math.hypot(dx, dz) || 1; dx /= l2; dz /= l2;
     }
     // ---- dodge
-    if (actions.dodge && e.dodgeCd <= 0 && e.dodgeT <= 0 && e.stam >= 16) {
-      e.dodgeT = 0.26; e.dodgeCd = 0.75; e.invuln = 0.34; e.stam -= 16;
+    const dodgeCost = Math.max(4, 16 * (1 + (char.mod?.dodgeCost || 0)));
+    if (actions.dodge && e.dodgeCd <= 0 && e.dodgeT <= 0 && e.stam >= dodgeCost) {
+      e.dodgeT = 0.26; e.dodgeCd = 0.75 * (1 + (char.mod?.dodgeCd || 0)); e.invuln = 0.34; e.stam -= dodgeCost;
       let ddx = dx, ddz = dz;
       if (!ddx && !ddz) { ddx = Math.sin(e.yaw); ddz = Math.cos(e.yaw); }
       e.dodgeDx = ddx; e.dodgeDz = ddz;
       audio.play('dodge', { volume: 0.7 });
     }
 
+    // ---- throwables (grenade / Molotov / pipe bomb / throwing hatchet)
+    if (actions.throw) this._throw(e);
+
     // ---- weapons & attack
     const meleeW = WEAPONS[char.melee?.id || 'fists'] || WEAPONS.fists;
     const gunW = char.gun ? WEAPONS[char.gun.id] : null;
+    // A dog inherits its handler's Friend of Dog bonus.
+    const dogMod = e.isDog ? clamp(this._partyBestMod('dogBonus'), 0, 1) : 0;
     // shooting
     const wantShoot = actions.shoot;
     if (wantShoot && gunW && e.atkCd <= 0 && e.dodgeT <= 0) {
@@ -751,10 +786,17 @@ export class GameEngine {
     return { dx: Math.sin(e.yaw), dz: Math.cos(e.yaw) };
   }
 
+  _partyBestMod(key) {
+    let v = 0;
+    for (const ent of (this.entities || [])) if (ent.char && ent.char.alive) v = Math.max(v, ent.char.mod?.[key] || 0);
+    return v;
+  }
+
   _melee(e, w) {
     const char = e.char;
     if (e.stam < 6) return;
-    e.stam -= w.stam || 6; e.atkCd = w.cd || 0.5; e.swingDur = Math.min(0.34, (w.cd || 0.5) * 0.62); e.swingT = e.swingDur;
+    const stamCost = Math.max(6, (w.stam || 6) * (1 + clamp(char.mod?.meleeCost || 0, -0.6, 1)));
+    e.stam = Math.max(0, e.stam - stamCost); e.atkCd = w.cd || 0.5; e.swingDur = Math.min(0.34, (w.cd || 0.5) * 0.62); e.swingT = e.swingDur;
     e.char._useGun = false;
     audio.play('swing', { volume: 0.7 });
     // determine direction
@@ -764,7 +806,8 @@ export class GameEngine {
     else { fx = Math.sin(e.yaw); fz = Math.cos(e.yaw); }
     const reach = (e.isDog ? 1.9 : (w.range || 1.9));
     const arc = ((w.arc || 70) * Math.PI / 180) / 2 + 0.35;
-    const dmgMul = 1 + (char.stats.strength - 2) * 0.09;
+    const dmgMul = 1 + (char.stats.strength - 2) * 0.09 + (char.mod?.meleeMul || 0) + (e.isDog ? clamp(this._partyBestMod('dogBonus'), 0, 1) : 0);
+    const kbMul = 1 + (char.stats.strength - 2) * 0.08 + (char.flags?.grappler ? 0.15 : 0) + clamp(char.mod?.knockback || 0, 0, 2);
     let hits = 0;
     for (const en of this.enemies) {
       if (en.dead) continue;
@@ -777,7 +820,7 @@ export class GameEngine {
       let dmg = (w.dmg || 1) * dmgMul;
       if (char.flags?.grappler) dmg *= 1.1;
       // backstab / katana flavor
-      this._hitEnemy(en, dmg, ddx / (d || 1), ddz / (d || 1), (w.kb || 3) * (1 + (char.stats.strength - 2) * 0.08 + (char.flags?.grappler ? 0.15 : 0)), false);
+      this._hitEnemy(en, dmg, ddx / (d || 1), ddz / (d || 1), (w.kb || 3) * kbMul, false);
       hits++;
       if (en.dead) this.hooks.onHud?.();
     }
@@ -813,8 +856,9 @@ export class GameEngine {
     if (w.ammo === 'ammoRifle') sfx = 'shootRifle'; else if (w.ammo === 'shells') sfx = 'shootShotgun'; else if (w.id === 'silenced') sfx = 'shootSilenced';
     audio.play(sfx, { volume: 0.9 }); this.shake = Math.max(this.shake, w.ammo === 'shells' ? 0.28 : 0.12);
     this._sparks(muzzle, 4, 0xffe08a);
-    const pellets = w.pellets || 1, spread = (w.spread || 2) * Math.PI / 180;
-    const dmgMul = 1 + (char.stats.shooting - 2) * 0.07;
+    const pellets = w.pellets || 1;
+    const spread = (w.spread || 2) * (1 - clamp(char.mod?.accuracy || 0, 0, 0.75)) * Math.PI / 180;
+    const dmgMul = (1 + (char.stats.shooting - 2) * 0.07 + (char.mod?.gunMul || 0)) * (e.isDog ? 1 + clamp(this._partyBestMod('dogBonus'), 0, 1) : 1);
     const hitSet = new Map();
     for (let i = 0; i < pellets; i++) {
       const ang = Math.atan2(fx, fz) + (Math.random() - 0.5) * spread * 2 * (pellets > 1 ? 1 : 0.6);
@@ -837,8 +881,101 @@ export class GameEngine {
         this._blood(best.rig.group.position, 2, 0x9c1f1f);
       } else if (Math.random() < 0.4) this._sparks(end, 2, 0xd8d2c0);
     }
-    for (const [en, dmg] of hitSet) this._hitEnemy(en, dmg, fx, fz, w.kb || 1.2, true);
-    this._noise(p.x, p.z, w.noise || 20);
+    const kbMul = 1 + clamp(char.mod?.knockback || 0, 0, 2);
+    for (const [en, dmg] of hitSet) this._hitEnemy(en, dmg, fx, fz, (w.kb || 1.2) * kbMul, true);
+    this._noise(p.x, p.z, (w.noise || 20) * (1 + clamp(char.mod?.noise || 0, -0.75, 0)));
+    this.hooks.onHud?.();
+  }
+
+  // ------------------------------------------------------- THROWABLES -----
+  _throw(e) {
+    const state = this.state, char = e.char, p = e.rig.group.position;
+    if (!state.throwables) state.throwables = { grenade: 0, molotov: 0, pipebomb: 0, throwing_axe: 0 };
+    const id = THROWABLE_IDS.find(k => (state.throwables[k] || 0) > 0);
+    if (!id) {
+      if (e.isHuman) { audio.play('empty'); this.hooks.onToast?.('No throwables! Find grenades, Molotovs or axes while looting.', 'warn'); }
+      return;
+    }
+    if (e.atkCd > 0.2) return;
+    const def = THROWABLES[id];
+    state.throwables[id] -= 1;
+    let dx = Math.sin(e.yaw), dz = Math.cos(e.yaw), dist = 8.5;
+    if (e.isHuman && e.playerIndex === 0 && this._pointer.has) {
+      const ax = this.aimPoint.x - p.x, az = this.aimPoint.z - p.z, d = Math.hypot(ax, az);
+      if (d > 0.6) { dx = ax / d; dz = az / d; dist = clamp(d, 2.2, 11.5); }
+    } else if (Math.hypot(e.moveX || 0, e.moveZ || 0) > 0.2) {
+      const d = Math.hypot(e.moveX, e.moveZ); dx = e.moveX / d; dz = e.moveZ / d;
+    }
+    e.yaw = Math.atan2(dx, dz); e.rig.group.rotation.y = e.yaw;
+    e.atkCd = Math.max(e.atkCd, 0.5); e.swingT = 0.22; e.swingDur = 0.22; e.char._useGun = false;
+    const color = id === 'grenade' ? 0x4c6b45 : id === 'molotov' ? 0xff8a3a : id === 'pipebomb' ? 0x56565f : 0xc9a45a;
+    const geo = id === 'throwing_axe' ? new THREE.BoxGeometry(0.16, 0.44, 0.1) : new THREE.SphereGeometry(0.16, 8, 6);
+    const mat = new THREE.MeshStandardMaterial({ color, emissive: id === 'molotov' ? 0xff5a1a : 0x000000, emissiveIntensity: id === 'molotov' ? 2 : 0, roughness: 0.55, flatShading: true });
+    const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true;
+    mesh.position.set(p.x + dx * 0.6, 1.35, p.z + dz * 0.6); this.scene.add(mesh);
+    this.projectiles.push({ mesh, sx: mesh.position.x, sy: 1.35, sz: mesh.position.z, tx: p.x + dx * dist, tz: p.z + dz * dist, t: 0, dur: clamp(dist / 15, 0.32, 0.85), id, def, owner: e, spin: id === 'throwing_axe' ? 16 : 6 });
+    audio.play('swing', { volume: 0.75 });
+    this.hooks.onHud?.();
+  }
+
+  _updateProjectiles(dt) {
+    if (this.projectiles && this.projectiles.length) {
+      for (let i = this.projectiles.length - 1; i >= 0; i--) {
+        const pr = this.projectiles[i]; pr.t += dt / pr.dur;
+        const t = Math.min(1, pr.t);
+        const x = pr.sx + (pr.tx - pr.sx) * t, z = pr.sz + (pr.tz - pr.sz) * t;
+        pr.mesh.position.set(x, pr.sy + Math.sin(Math.PI * t) * 1.9 - t * 0.95, z);
+        pr.mesh.rotation.x += dt * pr.spin; pr.mesh.rotation.z += dt * pr.spin * 0.6;
+        if (pr.t >= 1) {
+          this.scene.remove(pr.mesh); pr.mesh.geometry.dispose(); pr.mesh.material.dispose();
+          this.projectiles.splice(i, 1);
+          this._explode(pr);
+        }
+      }
+    }
+    if (this.rings && this.rings.length) {
+      for (let i = this.rings.length - 1; i >= 0; i--) {
+        const r = this.rings[i]; r.t += dt;
+        const k = Math.min(1, r.t / r.dur);
+        r.mesh.scale.setScalar(0.4 + k * r.max); r.mesh.material.opacity = 0.9 * (1 - k);
+        if (k >= 1) { this.scene.remove(r.mesh); r.mesh.geometry.dispose(); r.mesh.material.dispose(); this.rings.splice(i, 1); }
+      }
+    }
+    if (this.flashes && this.flashes.length) {
+      for (let i = this.flashes.length - 1; i >= 0; i--) {
+        const f = this.flashes[i]; f.t += dt;
+        const k = Math.min(1, f.t / f.dur);
+        f.light.intensity = 90 * (1 - k);
+        if (k >= 1) { this.scene.remove(f.light); this.flashes.splice(i, 1); }
+      }
+    }
+  }
+
+  _explode(pr) {
+    const { def, id, owner } = pr; const cx = pr.tx, cz = pr.tz;
+    const km = 1 + clamp(owner?.char?.mod?.knockback || 0, 0, 2);
+    const dmgMul = 1 + clamp(owner?.char?.mod?.throwMul || 0, 0, 1);
+    let hits = 0;
+    for (const en of (this.enemies || [])) {
+      if (en.dead) continue;
+      const ep = en.rig.group.position; const dx = ep.x - cx, dz = ep.z - cz; const d = Math.hypot(dx, dz);
+      const rad = def.radius * (en.type === 'brute' ? 1.15 : 1);
+      if (d > rad) continue;
+      const fall = 1 - 0.45 * (d / rad);
+      this._hitEnemy(en, def.dmg * fall * dmgMul, dx / (d || 1), dz / (d || 1), 8 * fall * km, false);
+      hits++;
+    }
+    this._noise(cx, cz, 28 + def.radius * 2);
+    const col = id === 'molotov' ? 0xff7a2a : id === 'grenade' ? 0x9fe07a : 0xffc36b;
+    const center = { x: cx, y: 1.1, z: cz };
+    this._sparks(center, 28, col); this._sparks(center, 16, 0xfff1b0);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(cx, 0.14, cz); this.scene.add(ring);
+    this.rings.push({ mesh: ring, t: 0, dur: 0.45, max: def.radius });
+    const light = new THREE.PointLight(col, 90, def.radius * 3, 2); light.position.set(cx, 2.2, cz); this.scene.add(light);
+    this.flashes.push({ light, t: 0, dur: 0.3 });
+    this.shake = Math.max(this.shake, 0.5); audio.play('explode', { volume: 0.95 });
+    if (hits) this._floater(center, `${hits} HIT${hits > 1 ? 'S' : ''}!`, '#ffd27a', true);
     this.hooks.onHud?.();
   }
 
@@ -1046,7 +1183,9 @@ export class GameEngine {
       const p = e.rig.group.position;
       let best = null, bestD = 2.4;
       for (const t of targets) {
-        const margin = t.type === 'exit' ? (world.exit.r || 3.8) * 0.45 : 0;
+        // The exit prompt gets a little extra reach so it is easy to find; the
+        // consume check below uses the exact same reach so E never silently fails.
+        const margin = t.type === 'exit' ? 0.7 : 0;
         const d = Math.hypot(p.x - t.x, p.z - t.z) - margin;
         if (d < bestD) { bestD = d; best = t; }
       }
@@ -1063,7 +1202,7 @@ export class GameEngine {
         this._rescue();
       } else if (t.type === 'trade' && d < 3.0) {
         audio.play('click'); this.hooks.onTrade?.();
-      } else if (t.type === 'exit' && d < (world.exit.r || 3.8)) {
+      } else if (t.type === 'exit' && d < (world.exit.r || 3.8) + 0.7) {
         this._tryExit();
       }
     };
@@ -1351,7 +1490,7 @@ export class GameEngine {
     }
     // camera
     this.driveShake = Math.max(0, this.driveShake - dt * 2.2);
-    const sh = this.driveShake;
+    const sh = this.driveShake * this._shakeScale();
     this.camera.position.set(this.dcarX * 0.55 + (Math.random() - 0.5) * sh, 4.4 + 0.3 * sh + Math.sin(this.t * 9) * 0.02, 9.7 + (Math.random() - 0.5) * sh);
     this.camera.lookAt(this.dcarX * 0.75, 1.15, -12);
     // lights follow
